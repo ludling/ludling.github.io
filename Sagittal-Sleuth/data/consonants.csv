@@ -1,0 +1,28 @@
+﻿movie,place,manner,phonation,IPA symbol,comment
+d.mp4,bilabial,plosive,voiceless,[p],p
+ng.mp4,bilabial,plosive,voiced,[b],b
+th.mp4,bilabial,nasal stop,voiced,[m],m
+n.mp4,bilabial,fricative,voiced,[β],β
+g.mp4,bilabial,fricative,voiceless,[ɸ],ɸ
+x.mp4,labiodental,nasal stop,voiced,[ɱ],ɱ
+j.mp4,labiodental,fricative,voiceless,[f],f
+sh.mp4,labiodental,fricative,voiced,[v],v
+bh.mp4,interdental,fricative,voiceless,[θ],θ
+rn.mp4,interdental,fricative,voiced,[ð],ð
+v.mp4,alveolar,plosive,voiceless,[t],t
+gh.mp4,alveolar,plosive,voiced,[d],d
+rs.mp4,alveolar,nasal stop,voiced,[n],n
+b.mp4,alveolar,fricative,voiceless,[s],s
+rt.mp4,alveolar,fricative,voiced,[z],z
+rz.mp4,postalveolar,fricative,voiceless,[ʃ],ʃ
+ph.mp4,postalveolar,fricative,voiced,[ʒ],ʒ
+dh.mp4,retroflex,plosive,voiceless,[ʈ],ʈ
+f.mp4,retroflex,plosive,voiced,[ɖ],ɖ
+c.mp4,retroflex,nasal stop,voiced,[ɳ],ɳ
+k.mp4,retroflex,fricative,voiceless,[ʂ],ʂ
+t.mp4,retroflex,fricative,voiced,[ʐ],ʐ
+m.mp4,velar,plosive,voiceless,[k],k
+s.mp4,velar,plosive,voiced,[ɡ],ɡ
+z.mp4,velar,nasal stop,voiced,[ŋ],ŋ
+rd.mp4,velar,fricative,voiceless,[x],x
+p.mp4,velar,fricative,voiced,[ɣ],ɣ

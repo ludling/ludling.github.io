@@ -1,0 +1,29 @@
+﻿Syllables,
+nucleus,"The required part of a syllable, usually containing a vowel."
+margins,The edge portions of a syllable.
+onset,The margin of a syllable that comes before the nucleus.
+coda,The margin of a syllable that comes after the nucleus.
+simple margin,A margin containing only one consonant.
+complex margin,A margin containing two or more consonants.
+empty margin,A margin containing no consonants.
+CV notation,A simple notation system that distinguishes margins and nuclei.
+open syllable,A syllable with no coda.
+closed syllable,A syllable with a coda.
+onsetless syllable,A syllable with no onset.
+phonotactics,Language-specific restrictions on which phones or parameters can occur together in a syllable.
+sonority,The relative prominence of the components of a syllable.
+sonority hierarchy,Language-specific ranking of phones by their relative prominence.
+sonority sequencing principle,The requirement that onsets have rising sonority and codas  have falling sonority.
+sonority plateau,An instance of adjacent consonants in the same margin having the same sonority.
+sonority reversal,An instance of consonants in the same margin that have sonority in the wrong direction (falling in the onset or rising in the coda).
+maximize onsets,A basic principle of syllabification in which consonants are preferentially assigned to one margin.
+syllabification,The process by which phones are associatied to syllabic positions.
+hold,"A static unit in some models of signed language syllables, a.k.a. position or posture."
+movement,A dynamic unit in some models of signed language syllables.
+constraint,phonotactic restriction on structure of signed language syllables
+unmarked handshape,"A basic type of handshape (such as 5, A, and 1) that seems to occur in every signed language."
+dominance constraint,"The phontactic restriction that the handshape of the nondominant hand in 2-handed signs must be unmarked or matching the dominant hand, if only the dominant hand moves."
+symmetry constraint,"The phontactic restriction that the handshape,location, and movement of both hands in 2-handed signs must be matching, if both hands move."
+selected fingers,"The phonologically active fingers in a sign, that is, the fingers that can move or make contact with another body part."
+internal movement constraint,The phontactic restriction that only selected fingers can have local movement.
+syllable hand configuration constraint,The phontactic restriction that handshape and orientation can only change once each per syllable.

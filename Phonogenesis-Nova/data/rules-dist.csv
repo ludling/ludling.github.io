@@ -1,0 +1,35 @@
+﻿rule type,target,change,left,right,inventory removal,description
+final devoicing,sonorant,voiceless,,#,voiced obstruent,Word-final vowels and sonorant consonants are voiceless.
+final devoicing,sonorant oral C,voiceless,,#,,Word-final glides and liquids are voiceless.
+final devoicing,sonorant C,voiceless,,#,voiced obstruent,Word-final sonorant consonants are voiceless.
+final devoicing,V,voiceless,voiceless,#,,Word-final vowels are voiceless when preceded by a voiceless consonant.
+final devoicing,high V,voiceless,,#,,Word-final high vowels are voiceless.
+fortition,voiceless unaspirated plosive,glottalized,#,,glottalized,Word-initial voiceless plosives are glottalized.
+fortition,voiceless unglottalized plosive,aspirated,#,,aspirated,Word-initial voiceless plosives are aspirated.
+fortition,voiceless unaspirated plosive,glottalized,,#,glottalized,Word-final voiceless plosives are glottalized.
+fortition,voiceless unglottalized plosive,aspirated,,#,aspirated,Word-final voiceless plosives are aspirated.
+lenition,unglottalized unaspirated obstruent,voiced,V,V,voiced obstruent,Obstruents are voiced between vowels.
+lenition,unglottalized unaspirated continuant,voiced,V,V,voiced obstruent,Fricatives are voiced between vowels.
+lenition,unglottalized unaspirated plosive,voiced,V,V,voiced obstruent,Plosives are voiced between vowels.
+lenition,unglottalized unaspirated plosive,voiced continuant,V,V,voiced obstruent,Plosives are voiced and spirantized between vowels.
+lenition,unglottalized unaspirated obstruent,voiced,sonorant,sonorant,voiced obstruent,Obstruents are voiced between sonorant consonants and vowels.
+lenition,unglottalized unaspirated continuant,voiced,sonorant,sonorant,voiced obstruent,Fricatives are voiced between sonorant consonants and vowels.
+lenition,unglottalized unaspirated plosive,voiced,sonorant,sonorant,voiced obstruent,Plosives are voiced between sonorant consonants and vowels.
+lenition,unglottalized unaspirated stop,voiced,sonorant,sonorant,voiced obstruent,Stops are voiced between sonorant consonants and vowels.
+assimilation,V,nasal,nasal stop,,nasal V,Vowels are nasalized after nasal stops.
+assimilation,V,nasal,,nasal stop,nasal V,Vowels are nasalized before nasal stops.
+assimilation,V high,voiceless,voiceless,voiceless,,High vowels are voiceless between voiceless consonants.
+assimilation,velar {obstruent|nasal stop},palatal front,front V,,palatal {obstruent|nasal stop},Dorsal consonants are palatal after front vowels.
+assimilation,velar {obstruent|nasal stop},palatal front,,front V,palatal {obstruent|nasal stop},Dorsal consonants are palatal before front vowels.
+assimilation,velar fricative,palatal front,front V,,{uvular|palatal} fricative,Dorsal fricatives are palatal after front vowels.
+assimilation,velar fricative,palatal front,,front V,{uvular|palatal} fricative,Dorsal fricatives are palatal before front vowels.
+assimilation,velar plosive,uvular mid,low V,,{uvular|palatal} plosive,Dorsal plosives are uvular after low vowels.
+assimilation,velar plosive,uvular mid,,low V,{uvular|palatal} plosive,Dorsal plosives are uvular before low vowels.
+assimilation,velar fricative,uvular mid strident,low V,,{uvular|palatal} fricative,Dorsal fricatives are uvular after low vowels.
+assimilation,velar fricative,uvular mid strident,,low V,{uvular|palatal} fricative,Dorsal fricatives are uvular before low vowels.
+vowel harmony,V,nasal,V nasal,,,"Vowels are nasalized when preceded by a nasalized vowel, regardless of intervening consonants."
+vowel harmony,V,nasal,,V nasal,,"Vowels are nasalized when followed by a nasalized vowel, regardless of intervening consonants."
+special,l,d,high V,,d,/l/ is pronounced [d] after high vowels.
+special,l,d,,high V,d,/l/ is pronounced [d] before high vowels.
+special,d,l,{mid|low} V,,l,/d/ is pronounced [l] after non-high vowels.
+special,d,l,,{mid|low} V,l,/d/ is pronounced [l] before non-high vowels.

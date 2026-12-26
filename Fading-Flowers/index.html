@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fading Flowers</title>
+<style>
+  :root {
+    --bg: #1e2230;
+    --panel: #272c3f;
+    --accent: #5ac8fa;
+    --good: #4caf50;
+    --bad: #e05c5c;
+    --text: #eef0f6;
+    --muted: #9aa0b4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 60px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: 0.5px; }
+
+  .title-row { display: flex; align-items: center; gap: 8px; }
+  .about-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #3a4058;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .about-btn:hover { border-color: var(--accent); color: var(--text); }
+  .about-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0b1b22;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 12, 20, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 10;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay-card {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .overlay-card h2 { margin: 0 0 12px; font-size: 18px; }
+  .overlay-card p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--text); }
+  .overlay-card ul { margin: 0 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--text); }
+  .overlay-card code {
+    background: #1c2130;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+
+  .deck-controls { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+  #deckSelect {
+    background: var(--panel);
+    border: 1px solid #3a4058;
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    max-width: 220px;
+  }
+  #deckSelect:hover { border-color: var(--accent); }
+
+  .panel {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .flower-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 0 6px;
+    min-height: 58px;
+  }
+  .flower {
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.4s ease, transform 0.4s ease, color 0.4s ease;
+    filter: drop-shadow(0 0 4px rgba(0,0,0,0.35));
+  }
+  .flower.gone {
+    opacity: 0;
+    transform: scale(0.2) rotate(25deg);
+  }
+  .word-display {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 20px;
+    font-weight: 700;
+    margin: 18px 0 10px;
+    min-height: 40px;
+  }
+  .word-wrapper {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px 0;
+  }
+  .word-group {
+    display: inline-flex;
+    white-space: nowrap;
+  }
+  :root {
+    /* Base letter-box size. --box-scale is set from JS (see fitWordToPlayArea)
+       to shrink long words that would otherwise overflow the play area. */
+    --box-w: 32px;
+    --box-h: 40px;
+    --box-font: 20px;
+    --box-margin: 3px;
+    --box-scale: 1;
+  }
+  .box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--box-w) * var(--box-scale));
+    height: calc(var(--box-h) * var(--box-scale));
+    margin: 0 calc(var(--box-margin) * var(--box-scale));
+    font-size: calc(var(--box-font) * var(--box-scale));
+    border: 2px solid var(--muted);
+    border-radius: 6px;
+    background: #2f3548;
+    color: var(--text);
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease,
+      width 0.15s ease, height 0.15s ease, font-size 0.15s ease, margin 0.15s ease;
+  }
+  .box.filled {
+    border-color: var(--accent);
+    background: #33445a;
+    transform: scale(1.04);
+  }
+  .box.static {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+    width: auto;
+    min-width: calc(18px * var(--box-scale));
+    padding: 0 calc(2px * var(--box-scale));
+  }
+
+  .hint-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; }
+  .lightbulb-btn {
+    background: none;
+    border: none;
+    font-size: 26px;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+    line-height: 1;
+    padding: 4px;
+  }
+  .lightbulb-btn:hover { transform: scale(1.15); }
+  @keyframes bulbPulse {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.4); }
+    65% { transform: scale(0.9); }
+    100% { transform: scale(1); }
+  }
+  .lightbulb-btn.pulse { animation: bulbPulse 0.6s ease; }
+  .lightbulb-btn.used { filter: drop-shadow(0 0 6px #ffd76688); }
+  .lightbulb-btn:disabled { cursor: default; opacity: 0.35; transform: none; }
+
+  /* CSS-only tooltip: shows instantly on hover/focus, no native title delay. */
+  .tooltip { position: relative; }
+  .tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    background: #11151f;
+    color: var(--text);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    z-index: 5;
+  }
+  .tooltip:hover::after,
+  .tooltip:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .tooltip:disabled::after { content: none; }
+
+  .hint-box {
+    text-align: center;
+    font-size: 15px;
+    color: var(--muted);
+    min-height: 22px;
+    font-style: italic;
+    padding: 0 10px;
+  }
+  .hint-box.revealed { color: #ffd766; font-style: normal; }
+
+  .message {
+    text-align: center;
+    font-size: 17px;
+    font-weight: 600;
+    min-height: 24px;
+    margin: 10px 0 4px;
+  }
+  .message.win { color: var(--good); }
+  .message.lose { color: var(--bad); }
+
+  .keyboard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .keyboard-row {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+    justify-content: center;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .key {
+    width: 30px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    border: 1px solid #3a4058;
+    background: #313749;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .key:hover:not(:disabled) { border-color: var(--accent); }
+  .key:disabled { cursor: default; opacity: 0.55; }
+  .key.correct { background: var(--good); border-color: var(--good); color: #0d1a0f; }
+  .key.wrong { background: var(--bad); border-color: var(--bad); color: #2a0d0d; }
+
+  .footer-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .action-btn {
+    background: var(--accent);
+    color: #0b1b22;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .action-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .action-btn:disabled { opacity: 0.4; cursor: default; }
+  .action-btn.secondary { background: #3a4058; color: var(--text); }
+  /* Primary "Next Word" button stays dark/inactive-looking while a word is
+     still in play, then pops back to the accent blue once it's usable. */
+  #nextBtn:disabled { background: #3a4058; color: var(--muted); opacity: 1; }
+
+  .score {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  .copyright {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 20px;
+    opacity: 0.7;
+  }
+
+  /* Narrow window / mobile: bump everything up for legibility and touch
+     targets. Keep this breakpoint (560px) in sync with NARROW_QUERY in the
+     script below, which switches the keyboard from two long rows (13/13)
+     to four shorter ones (7/6/6/7). */
+  @media (max-width: 560px) {
+    h1 { font-size: 26px; }
+    .about-btn { width: 30px; height: 30px; font-size: 16px; }
+    .deck-controls { font-size: 14px; }
+    #deckSelect { font-size: 15px; padding: 8px 10px; }
+    .flower { width: 46px; height: 46px; font-size: 46px; }
+    :root { --box-w: 36px; --box-h: 46px; --box-font: 22px; }
+    .lightbulb-btn { font-size: 30px; }
+    .hint-box { font-size: 17px; }
+    .message { font-size: 19px; }
+    /* Kept small and tight here (rather than scaled up like the rest) so
+       the widest row (7 keys) always fits without a horizontal scrollbar,
+       even on the narrowest phone screens. */
+    .keyboard-row { gap: 4px; }
+    .key { width: 30px; height: 40px; font-size: 15px; }
+    .action-btn { font-size: 16px; padding: 11px 18px; }
+    .score { font-size: 13px; }
+    .copyright { font-size: 12px; }
+  }
+
+  @media (max-width: 360px) {
+    body { padding: 20px 10px 50px; }
+    .panel { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-row">
+      <h1>Fading Flowers</h1>
+      <button class="about-btn" id="aboutBtn" aria-label="About Fading Flowers">?</button>
+    </div>
+    <div class="deck-controls">
+      <select id="deckSelect">
+        <option value="" disabled selected>Choose a topic…</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="overlay" id="aboutOverlay" hidden>
+    <div class="overlay-card">
+      <h2>How to play</h2>
+      <p>Guess the hidden term one letter at a time.</p>
+      <ul>
+        <li>Click a letter or type it on your keyboard.</li>
+        <li>Each correct guess reveals all instances of that letter in the term.</li>
+        <li>Click the 💡 for a hint.</li>
+        <li>Each wrong guess wilts one of the six flowers.</li>
+		<li>If you run  out of flowers, the answer is revealed for you.</li>
+        <li>Pick a different topic from the dropdown, or link straight to one with a URL like <code>#syllables</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="status-row">
+      <span id="roundInfo"></span>
+      <span id="wrongInfo"></span>
+    </div>
+
+    <div class="flower-row" id="flowerRow"></div>
+
+    <div class="word-display" id="wordDisplay"></div>
+
+    <div class="hint-row">
+      <button class="lightbulb-btn tooltip" id="hintBtn" data-tooltip="Click for a hint" disabled>💡</button>
+    </div>
+    <div class="hint-box" id="hintBox"></div>
+
+    <div class="message" id="message">Loading topics…</div>
+
+    <div class="keyboard" id="keyboard"></div>
+
+    <div class="footer-row">
+      <button class="action-btn" id="nextBtn" disabled>Next Word</button>
+      <button class="action-btn secondary" id="restartBtn" disabled>Restart Deck</button>
+    </div>
+
+    <div class="score" id="score">Wins: 0 &nbsp;·&nbsp; Losses: 0</div>
+  </div>
+
+  <div class="copyright">©2026 Nathan Sanders. All rights reserved.</div>
+</div>
+
+<script>
+(function () {
+  // Nothing about which CSVs exist is hardcoded here — the list of files
+  // lives in data/manifest.json (a plain JSON array of filenames) so decks
+  // can be added, renamed, or removed just by editing that file.
+  const MANIFEST_URL = "data/manifest.json";
+
+  const FLOWERS = [
+    { glyph: "֍", color: "#e05c5c" }, // red
+    { glyph: "✿", color: "#f0902f" }, // orange
+    { glyph: "❋", color: "#f2d33c" }, // yellow
+    { glyph: "✤", color: "#4caf50" }, // green
+    { glyph: "❀", color: "#4aa3f2" }, // blue
+    { glyph: "❁", color: "#b06fe0" }  // purple
+  ];
+  const MAX_WRONG = FLOWERS.length;
+
+  let deck = [];         // current deck's full list of {term, definition}
+  let bag = [];           // shuffled indices left to play this pass
+  let current = null;     // current {term, definition}
+  let guessed = new Set();
+  let wrongCount = 0;
+  let gameOver = false;
+  let wins = 0, losses = 0;
+  let roundToken = 0;     // invalidates delayed win-message/pulse timers from a previous round
+
+  let loadedDecks = {};    // slug -> { slug, name, rows }
+  let deckOrder = [];      // slugs in manifest order (successfully-loaded ones only)
+  let currentSlug = null;
+
+  const wordDisplay = document.getElementById("wordDisplay");
+  const hintBtn = document.getElementById("hintBtn");
+  const hintBox = document.getElementById("hintBox");
+  const messageEl = document.getElementById("message");
+  const keyboardEl = document.getElementById("keyboard");
+  const wrongInfo = document.getElementById("wrongInfo");
+  const roundInfo = document.getElementById("roundInfo");
+  const scoreEl = document.getElementById("score");
+  const deckSelect = document.getElementById("deckSelect");
+  const nextBtn = document.getElementById("nextBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const flowerRow = document.getElementById("flowerRow");
+  const aboutBtn = document.getElementById("aboutBtn");
+  const aboutOverlay = document.getElementById("aboutOverlay");
+
+  function titleFromSlug(slug) {
+    return slug.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  }
+
+  function parseLine(line) {
+    let term, definition;
+    if (line[0] === '"') {
+      const m = line.match(/^"((?:[^"]|"")*)"\s*,\s*(.*)$/);
+      if (m) {
+        term = m[1].replace(/""/g, '"');
+        definition = m[2];
+      } else {
+        const idx = line.indexOf(",");
+        term = idx === -1 ? line : line.slice(0, idx);
+        definition = idx === -1 ? "" : line.slice(idx + 1);
+      }
+    } else {
+      const idx = line.indexOf(",");
+      term = idx === -1 ? line : line.slice(0, idx);
+      definition = idx === -1 ? "" : line.slice(idx + 1);
+    }
+    term = term.trim();
+    definition = definition.trim().replace(/^"|"$/g, "");
+    return { term, definition };
+  }
+
+  // Parses "term,definition" CSV text. If the first line has a non-empty
+  // first field but an EMPTY second field (e.g. "Syllables,"), it's treated
+  // as a title row supplying the deck's display name and excluded from the
+  // topic. Otherwise every line (including the first) is treated as data
+  // and the display name falls back to the filename.
+  function parseCsv(text) {
+    text = text.replace(/^﻿/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    const lines = text.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+    let name = null;
+    const rows = [];
+    lines.forEach((line, idx) => {
+      const parsed = parseLine(line);
+      if (idx === 0 && line.includes(",") && parsed.definition === "" && parsed.term) {
+        name = parsed.term;
+        return;
+      }
+      if (/^term$/i.test(parsed.term) && /^definition$/i.test(parsed.definition)) return;
+      if (parsed.term) rows.push(parsed);
+    });
+    return { name, rows };
+  }
+
+  function sanitizeSlug(raw) {
+    let s = raw || "";
+    try { s = decodeURIComponent(s); } catch (e) { /* leave as-is */ }
+    return /^[a-z0-9-]+$/i.test(s) ? s : "";
+  }
+
+  // A manifest entry may be given with or without the .csv extension.
+  function normalizeManifestEntry(raw) {
+    const name = String(raw).trim();
+    const filename = /\.csv$/i.test(name) ? name : `${name}.csv`;
+    const slug = filename.replace(/\.csv$/i, "");
+    return { filename, slug };
+  }
+
+  async function loadManifest() {
+    const res = await fetch(MANIFEST_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${MANIFEST_URL}`);
+    const list = await res.json();
+    if (!Array.isArray(list)) throw new Error(`${MANIFEST_URL} must be a JSON array of filenames`);
+    return list.map(normalizeManifestEntry);
+  }
+
+  async function fetchDeckFile(entry) {
+    const res = await fetch(`data/${entry.filename}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for data/${entry.filename}`);
+    const text = await res.text();
+    const parsed = parseCsv(text);
+    if (!parsed.rows.length) throw new Error(`No valid rows in data/${entry.filename}`);
+    return { slug: entry.slug, name: parsed.name || titleFromSlug(entry.slug), rows: parsed.rows };
+  }
+
+  async function discoverDecks() {
+    let entries;
+    try {
+      entries = await loadManifest();
+    } catch (err) {
+      console.warn(`Fading Flowers: couldn't read ${MANIFEST_URL} —`, err);
+      return;
+    }
+    const results = await Promise.allSettled(entries.map(fetchDeckFile));
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") {
+        loadedDecks[r.value.slug] = r.value;
+        deckOrder.push(r.value.slug);
+      } else {
+        console.warn(`Fading Flowers: couldn't load "${entries[i].filename}" —`, r.reason);
+      }
+    });
+  }
+
+  function populateSelect() {
+    const entries = deckOrder.map(slug => loadedDecks[slug]).filter(Boolean);
+    deckSelect.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    placeholder.textContent = "Choose a topic…";
+    if (!currentSlug) placeholder.selected = true;
+    deckSelect.appendChild(placeholder);
+    entries.forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = d.slug;
+      opt.textContent = d.name;
+      if (d.slug === currentSlug) opt.selected = true;
+      deckSelect.appendChild(opt);
+    });
+  }
+
+  function showChooser(reason) {
+    currentSlug = null;
+    flowerRow.innerHTML = "";
+    wordDisplay.innerHTML = "";
+    hintBox.textContent = "";
+    hintBox.classList.remove("revealed");
+    hintBtn.classList.remove("used");
+    hintBtn.disabled = true;
+    keyboardEl.innerHTML = "";
+    wrongInfo.textContent = "";
+    roundInfo.textContent = "";
+    messageEl.className = "message";
+    messageEl.textContent = reason || "Choose a topic above to begin.";
+    nextBtn.disabled = true;
+    restartBtn.disabled = true;
+    populateSelect();
+  }
+
+  function activateDeck(slug, opts) {
+    opts = opts || {};
+    const entry = loadedDecks[slug];
+    if (!entry) return false;
+    currentSlug = slug;
+    nextBtn.disabled = false;
+    restartBtn.disabled = false;
+    hintBtn.disabled = false;
+    populateSelect();
+    if (opts.updateHash !== false) {
+      history.replaceState(null, "", `#${slug}`);
+    }
+    deck = entry.rows;
+    bag = shuffle(deck.map((_, i) => i));
+    wins = 0; losses = 0;
+    updateScore();
+    startRound();
+    return true;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function updateScore() {
+    scoreEl.textContent = `Wins: ${wins} · Losses: ${losses}`;
+  }
+
+  // Keep in sync with the 560px breakpoint in the stylesheet above.
+  const NARROW_QUERY = window.matchMedia("(max-width: 560px)");
+
+  function getKeyboardRows() {
+    // Alphabetical order, no mid-row line breaks — each row scrolls
+    // horizontally instead of wrapping if space is ever still tight.
+    return NARROW_QUERY.matches
+      ? ["ABCDEFG", "HIJKLM", "NOPQRS", "TUVWXYZ"]
+      : ["ABCDEFGHIJKLM", "NOPQRSTUVWXYZ"];
+  }
+
+  // Re-applies a previously-guessed letter's correct/wrong/disabled state
+  // to a freshly-built key button, so rebuilding the keyboard (e.g. on
+  // resize, mid-round) doesn't lose the player's progress visually.
+  function applyKeyState(btn, letter) {
+    if (!current || !guessed.has(letter)) return;
+    const inWord = current.term.toLowerCase().includes(letter);
+    btn.classList.add(inWord ? "correct" : "wrong");
+    btn.disabled = true;
+  }
+
+  function buildKeyboard() {
+    keyboardEl.innerHTML = "";
+    const rows = getKeyboardRows();
+    rows.forEach(row => {
+      const rowEl = document.createElement("div");
+      rowEl.className = "keyboard-row";
+      for (const ch of row) {
+        const btn = document.createElement("button");
+        btn.className = "key";
+        btn.textContent = ch;
+        btn.dataset.letter = ch.toLowerCase();
+        btn.addEventListener("click", () => handleGuess(ch.toLowerCase()));
+        applyKeyState(btn, ch.toLowerCase());
+        rowEl.appendChild(btn);
+      }
+      keyboardEl.appendChild(rowEl);
+    });
+    if (gameOver) disableKeyboard();
+  }
+
+  // Rebuild the keyboard's row layout if the viewport crosses the narrow
+  // breakpoint mid-game (e.g. resizing the browser window or rotating a
+  // device), but only while a deck is actually active.
+  NARROW_QUERY.addEventListener("change", () => {
+    if (currentSlug) buildKeyboard();
+  });
+
+  let flowerAnimToken = 0; // invalidates in-flight grow animations from a previous round
+
+  function buildFlowers() {
+    flowerAnimToken++;
+    const token = flowerAnimToken;
+    flowerRow.innerHTML = "";
+    // Start every slot as a small coloured dot, in the exact box the full
+    // flower will occupy (see the fixed-size .flower rule), then grow each
+    // one into its flower glyph in turn, down the line.
+    FLOWERS.forEach((f, i) => {
+      const span = document.createElement("span");
+      span.className = "flower";
+      span.id = `flower-${i}`;
+      span.textContent = "●";
+      span.style.color = f.color;
+      span.style.transform = "scale(0.3)";
+      flowerRow.appendChild(span);
+    });
+    FLOWERS.forEach((f, i) => {
+      setTimeout(() => growFlower(i, token), 150 + i * 130);
+    });
+  }
+
+  function growFlower(i, token) {
+    if (token !== flowerAnimToken) return; // round changed before this dot's turn
+    const el = document.getElementById(`flower-${i}`);
+    if (!el) return;
+    el.style.transform = "scale(0)"; // shrink the dot away
+    setTimeout(() => {
+      if (token !== flowerAnimToken) return;
+      el.textContent = FLOWERS[i].glyph;
+      el.style.transform = "scale(0)";
+      void el.offsetWidth; // force reflow so the grow below transitions from 0
+      el.style.transform = "scale(1)";
+      setTimeout(() => {
+        if (token === flowerAnimToken) el.style.transform = ""; // hand back to CSS classes (e.g. .gone)
+      }, 400);
+    }, 200);
+  }
+
+  function vanishFlower(count) {
+    // count = wrongCount (1..MAX_WRONG), vanish that-th flower in order,
+    // then regrow it in dark grey (wilted).
+    const el = document.getElementById(`flower-${count - 1}`);
+    if (!el) return;
+    el.classList.add("gone");
+    setTimeout(() => {
+      el.style.color = "#5a5a5a";
+      el.classList.remove("gone");
+    }, 400);
+  }
+
+  function wiltAllFlowers() {
+    // Force every flower into its final greyed-out state immediately,
+    // in case the last vanishFlower() timeout hasn't fired yet.
+    FLOWERS.forEach((_, i) => {
+      const el = document.getElementById(`flower-${i}`);
+      if (!el) return;
+      el.style.color = "#5a5a5a";
+      el.classList.remove("gone");
+    });
+  }
+
+  function startRound() {
+    roundToken++;
+    if (bag.length === 0) bag = shuffle(deck.map((_, i) => i));
+    const idx = bag.pop();
+    current = deck[idx];
+    guessed = new Set();
+    wrongCount = 0;
+    gameOver = false;
+
+    buildFlowers();
+    hintBtn.classList.remove("used");
+    hintBox.classList.remove("revealed");
+    hintBox.textContent = "";
+    messageEl.textContent = "";
+    messageEl.className = "message";
+    wrongInfo.textContent = `Wrong: 0 / ${MAX_WRONG}`;
+    roundInfo.textContent = `Words left in deck: ${bag.length + 1}`;
+    nextBtn.disabled = true;
+
+    buildKeyboard();
+    renderWord();
+    // The scale only depends on the term's fixed box layout (not which
+    // letters are revealed), so it's computed once per round here rather
+    // than on every renderWord() — otherwise each guess would momentarily
+    // re-render at full size before shrinking back down, causing a jump.
+    fitWordToPlayArea();
+  }
+
+  function makeBox(ch) {
+    const box = document.createElement("span");
+    if (/[a-zA-Z]/.test(ch)) {
+      box.className = "box" + (guessed.has(ch.toLowerCase()) ? " filled" : "");
+      box.textContent = guessed.has(ch.toLowerCase()) ? ch.toUpperCase() : "";
+    } else {
+      box.className = "box static filled";
+      box.textContent = ch;
+    }
+    return box;
+  }
+
+  function renderWord() {
+    wordDisplay.innerHTML = "";
+    // Two-tier grouping. Outer tier: split on whitespace into "words" — the
+    // gap between these word-wrapper flex items supplies the visible space,
+    // so nothing is left dangling at the end of a wrapped line. Inner tier:
+    // split each word on hyphens into atomic (non-breaking) chunks, each
+    // ending in its hyphen if it had one. The word-wrapper has zero gap and
+    // flex-wrap: wrap, so hyphen chunks sit flush together with no visual gap
+    // but can still drop to the next line right after a hyphen if needed.
+    const words = current.term.match(/\S+/g) || [];
+    for (const word of words) {
+      const wrapper = document.createElement("span");
+      wrapper.className = "word-wrapper";
+      const chunks = word.match(/[^-]+-|[^-]+|-/g) || [word];
+      for (const chunk of chunks) {
+        const group = document.createElement("span");
+        group.className = "word-group";
+        for (const ch of chunk) {
+          group.appendChild(makeBox(ch));
+        }
+        wrapper.appendChild(group);
+      }
+      wordDisplay.appendChild(wrapper);
+    }
+  }
+
+  // Words wrap onto new lines at spaces/hyphens automatically, but a single
+  // unbroken chunk (e.g. a long word with no hyphen) can still be wider than
+  // the play area. When that happens, shrink every letter box by whatever
+  // factor makes the widest chunk fit, via the --box-scale CSS variable.
+  //
+  // Important: this never resets --box-scale to 1 before measuring. Doing
+  // that (even synchronously) makes the width/height/font-size transition
+  // on .box animate from full size back down every time this runs — e.g.
+  // on a spurious "resize" event fired by a mobile browser's address bar
+  // hiding/showing while scrolling. Instead we back out the *unscaled*
+  // width from the current measurement and jump straight to the new target
+  // scale in one write, so the box size never visibly flashes or grows.
+  function fitWordToPlayArea() {
+    const available = wordDisplay.clientWidth;
+    if (!available) return;
+    const currentScale = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue("--box-scale")
+    ) || 1;
+    let maxChunk = 0;
+    wordDisplay.querySelectorAll(".word-group").forEach(g => {
+      maxChunk = Math.max(maxChunk, g.scrollWidth);
+    });
+    if (!maxChunk) return;
+    const naturalWidth = maxChunk / currentScale;
+    const scale = naturalWidth > available
+      ? Math.max(0.4, (available / naturalWidth) * 0.96)
+      : 1;
+    document.documentElement.style.setProperty("--box-scale", String(scale));
+  }
+
+  window.addEventListener("resize", () => {
+    if (current) fitWordToPlayArea();
+  });
+
+  function isWordComplete() {
+    return [...current.term].every(ch => !/[a-zA-Z]/.test(ch) || guessed.has(ch.toLowerCase()));
+  }
+
+  function handleGuess(letter) {
+    if (gameOver || !current) return;
+    if (guessed.has(letter)) return;
+    guessed.add(letter);
+
+    const btn = keyboardEl.querySelector(`[data-letter="${letter}"]`);
+    const inWord = current.term.toLowerCase().includes(letter);
+
+    if (inWord) {
+      if (btn) { btn.classList.add("correct"); btn.disabled = true; }
+      renderWord();
+      if (isWordComplete()) {
+        endRound(true);
+      }
+    } else {
+      wrongCount++;
+      if (btn) { btn.classList.add("wrong"); btn.disabled = true; }
+      wrongInfo.textContent = `Wrong: ${wrongCount} / ${MAX_WRONG}`;
+      vanishFlower(wrongCount);
+      if (wrongCount >= MAX_WRONG) {
+        endRound(false);
+      }
+    }
+  }
+
+  function endRound(won) {
+    gameOver = true;
+    disableKeyboard();
+    nextBtn.disabled = false;
+    if (won) {
+      wins++;
+      messageEl.textContent = "You got it! 🎉";
+      messageEl.className = "message win";
+      // If the hint was already revealed (e.g. the player used the lightbulb
+      // mid-round), there's nothing left to prompt them to check — skip the
+      // follow-up lines and the pulse.
+      if (!hintBox.classList.contains("revealed")) {
+        const token = roundToken;
+        setTimeout(() => {
+          if (roundToken !== token) return; // a new round started before this fired
+          messageEl.innerHTML = "You got it! 🎉<br>Now guess its meaning,<br>and click 💡 to check your guess.";
+          setTimeout(() => {
+            if (roundToken !== token) return;
+            pulseHint();
+          }, 500);
+        }, 500);
+      }
+    } else {
+      losses++;
+      revealHint(true);
+      // reveal full word
+      guessed = new Set(current.term.toLowerCase().split(""));
+      renderWord();
+      wiltAllFlowers();
+      messageEl.textContent = "Out of guesses! 😿";
+      messageEl.className = "message lose";
+    }
+    updateScore();
+  }
+
+  function pulseHint() {
+    hintBtn.classList.remove("pulse");
+    void hintBtn.offsetWidth; // force reflow so the animation restarts each time
+    hintBtn.classList.add("pulse");
+  }
+  hintBtn.addEventListener("animationend", () => hintBtn.classList.remove("pulse"));
+
+  function disableKeyboard() {
+    keyboardEl.querySelectorAll(".key").forEach(b => b.disabled = true);
+  }
+
+  function revealHint(force) {
+    if (!current) return;
+    if (force || !hintBox.classList.contains("revealed")) {
+      hintBox.textContent = current.definition || "(no hint available)";
+      hintBox.classList.add("revealed");
+    }
+    hintBtn.classList.add("used");
+  }
+
+  // Prevent the hint button from ever taking keyboard focus. Without this,
+  // clicking it focuses the button, and the next letter key press flashes
+  // a visible focus highlight on it before the game reads the keystroke.
+  hintBtn.addEventListener("mousedown", (e) => e.preventDefault());
+  hintBtn.addEventListener("click", () => revealHint(false));
+
+  function toggleAbout(show) {
+    const open = show !== undefined ? show : aboutOverlay.hidden;
+    aboutOverlay.hidden = !open;
+    aboutBtn.classList.toggle("active", open);
+  }
+
+  aboutBtn.addEventListener("click", () => toggleAbout());
+  aboutOverlay.addEventListener("click", (e) => {
+    if (e.target === aboutOverlay) toggleAbout(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !aboutOverlay.hidden) toggleAbout(false);
+  });
+
+  nextBtn.addEventListener("click", startRound);
+  restartBtn.addEventListener("click", () => {
+    bag = shuffle(deck.map((_, i) => i));
+    wins = 0; losses = 0;
+    updateScore();
+    startRound();
+  });
+
+  deckSelect.addEventListener("change", () => {
+    const slug = deckSelect.value;
+    deckSelect.blur(); // give focus back to the page so letter keys hit the game, not the dropdown
+    if (slug) activateDeck(slug);
+  });
+
+  window.addEventListener("hashchange", () => {
+    const slug = sanitizeSlug(location.hash.slice(1));
+    if (slug && loadedDecks[slug] && slug !== currentSlug) {
+      activateDeck(slug, { updateHash: false });
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const letter = e.key.toLowerCase();
+    if (/^[a-z]$/.test(letter)) handleGuess(letter);
+  });
+
+  async function init() {
+    messageEl.textContent = "Loading topics…";
+    await discoverDecks();
+
+    if (Object.keys(loadedDecks).length === 0) {
+      showChooser("No topics could be loaded. Serve this page over http(s) with a “data” folder (containing manifest.json) alongside it.");
+      return;
+    }
+
+    const hashSlug = sanitizeSlug(location.hash.slice(1));
+    if (hashSlug && loadedDecks[hashSlug]) {
+      activateDeck(hashSlug, { updateHash: false });
+    } else if (hashSlug) {
+      showChooser(`No topic named "${hashSlug}" was found — pick one below.`);
+    } else {
+      showChooser();
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

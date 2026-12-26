@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About Phonogenesis Nova</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,500;0,600;0,700;1,500&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg: #202B33;
+  --bg-2: #263440;
+  --panel: #2B3A46;
+  --panel-2: #324555;
+  --line: #435663;
+  --chalk: #ECE8DA;
+  --chalk-dim: #A9BAC4;
+  --chalk-faint: #7C8F9B;
+  --gold: #D9A441;
+  --gold-dim: #B98A38;
+  --gold-btn: #D9A441;
+  --sage: #7FAE95;
+  --red-pen: #C1666B;
+  --red-pen-bright: #E08088;
+  --shadow: 0 8px 24px rgba(0,0,0,0.28);
+  --radius: 10px;
+}
+/* Light theme — same palette families as the dark ("chalkboard") theme
+   above, just inverted for a light ("paper") background, and matched
+   value-for-value against index.html's light theme so the two pages look
+   like the same app. Toggled by setting data-theme="light" on <html> (see
+   the theme-toggle control in .hero and its wiring near the end of the
+   script) — dark stays the default with no attribute needed.
+   --gold/--sage are re-tuned per theme because they're used as TEXT colors
+   here (eyebrow, links, the h2 accent dot) read directly against the page
+   background — a value light enough for a dark bg is too light to read on a
+   light one. --gold-btn is deliberately NOT re-tuned (same literal value in
+   both themes): it's only ever a solid button *background* underneath fixed
+   dark button text (#20242A), which doesn't care what the surrounding page
+   looks like — see index.html's dev-notes entry on this same split for the
+   full rationale (button contrast went wrong there before this was split
+   out, so about.html adopts the same fix from the start). */
+html[data-theme="light"]{
+  --bg: #F5F0E3;
+  --bg-2: #ECE3CE;
+  --panel: #FFFFFF;
+  --panel-2: #F1E9D8;
+  --line: #DCD2B8;
+  --chalk: #2B3A46;
+  --chalk-dim: #4E6069;
+  --chalk-faint: #66757D;
+  --gold: #A66E1C;
+  --gold-dim: #835716;
+  --gold-btn: #D9A441;
+  --sage: #32865E;
+  --red-pen: #9C3540;
+  --red-pen-bright: #C23B46;
+  --shadow: 0 8px 22px rgba(60,50,20,0.12);
+}
+*{ box-sizing: border-box; }
+html,body{ margin:0; padding:0; }
+body{
+  background: radial-gradient(ellipse at top left, var(--bg-2), var(--bg) 60%);
+  color: var(--chalk);
+  font-family: 'IBM Plex Sans', -apple-system, sans-serif;
+  min-height: 100vh;
+  padding: 28px 20px 60px;
+  line-height: 1.6;
+  transition: background .25s ease, color .25s ease;
+}
+.shell{ max-width: 820px; margin: 0 auto; }
+
+.hero{
+  display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between;
+  gap: 18px; margin-bottom: 26px; padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.eyebrow{
+  font-family:'IBM Plex Mono', monospace; text-transform:uppercase; letter-spacing:.16em;
+  font-size:11px; color: var(--gold); margin: 0 0 6px;
+}
+h1{
+  font-family:'Spectral', serif; font-weight:700; font-style:italic;
+  font-size: clamp(28px, 4vw, 40px); margin:0; color: var(--chalk);
+}
+h2{
+  font-family:'IBM Plex Mono', monospace; font-size:12px; text-transform:uppercase;
+  letter-spacing:.12em; color: var(--sage); margin: 0 0 14px; display:flex; align-items:center; gap:8px;
+}
+h2::before{ content:''; width:6px; height:6px; background: var(--sage); border-radius:1px; display:inline-block; }
+
+.panel{
+  background: var(--panel); border:1px solid var(--line); border-radius: var(--radius);
+  padding: 22px 24px; box-shadow: var(--shadow); margin-bottom: 18px;
+}
+.panel p{ margin: 0 0 14px; color: var(--chalk); font-size: 15px; }
+.panel p:last-child{ margin-bottom: 0; }
+.panel ul{ margin: 0 0 14px; padding-left: 22px; color: var(--chalk); font-size: 15px; }
+.panel li{ margin-bottom: 8px; }
+.panel li:last-child{ margin-bottom: 0; }
+.panel .lead{ font-size: 16.5px; color: var(--chalk); }
+
+a{ color: var(--gold); }
+a:hover{ color: var(--gold-dim); }
+
+.btn{
+  display:inline-block; background: var(--gold-btn); border:none; color:#20242A; font-weight:700;
+  padding:12px 20px; border-radius:8px; font-size:14.5px; cursor:pointer; letter-spacing:.01em;
+  text-decoration:none; transition: transform .1s, background .15s;
+}
+.btn:hover{ background:#E5B357; color:#20242A; transform: translateY(-1px); }
+.btn.secondary{
+  background: var(--panel-2); color: var(--chalk); border:1px solid var(--line); font-weight:600;
+}
+.btn.secondary:hover{ background: var(--bg); color: var(--chalk); }
+
+.cta-row{ display:flex; flex-wrap:wrap; gap:12px; margin-top: 6px; }
+
+.citation{
+  background: var(--bg); border:1px dashed var(--line); border-radius:8px; padding:14px 16px;
+  font-family:'IBM Plex Mono', monospace; font-size:13px; color: var(--chalk-dim);
+  line-height:1.7; margin: 10px 0 0;
+}
+.citation i{ color: var(--chalk); font-style: italic; }
+
+.funding-note{ font-size: 13.5px; color: var(--chalk-dim); }
+
+.footnote{ margin-top: 24px; font-size:12px; color: var(--chalk-faint); text-align:center; }
+.footnote a{ color: var(--gold-dim); }
+
+/* Custom hover/focus tooltip — matches the pattern used throughout index.html,
+   for a consistent look-and-feel instead of a native title="...". */
+.tooltip-host{ position:relative; }
+.tooltip-host .custom-tooltip{
+  position:absolute; bottom:calc(100% + 9px); left:0; z-index:30;
+  width:max-content; max-width:280px;
+  background: var(--bg-2); border:1px solid var(--line); border-radius:8px;
+  box-shadow: var(--shadow); padding:10px 12px;
+  font-family:'IBM Plex Sans', sans-serif; font-size:12.5px; line-height:1.5;
+  color: var(--chalk-dim);
+  opacity:0; visibility:hidden; transform: translateY(4px);
+  transition: opacity .15s ease, transform .15s ease;
+  pointer-events:none;
+}
+.tooltip-host:hover .custom-tooltip,
+.tooltip-host:focus-visible .custom-tooltip,
+.tooltip-host:has(:focus-visible) .custom-tooltip{
+  opacity:1; visibility:visible; transform: translateY(0);
+}
+/* For a tooltip-host sitting near the right edge of its row/container, the
+   default left:0 anchor grows the tooltip rightward and can push it past the
+   edge of the panel or viewport. Adding .tooltip-left flips the anchor so
+   the tooltip's RIGHT edge lines up with the host's right edge instead,
+   growing it leftward — used by the theme switch (top-right of .hero), to
+   match index.html. */
+.tooltip-host.tooltip-left .custom-tooltip{ left:auto; right:0; }
+
+/* ---------- theme toggle (top right of .hero) — identical markup/behavior
+   to index.html's, so the control looks and acts the same on both pages. */
+.theme-toggle{ display:flex; align-items:center; gap:9px; }
+.theme-toggle .theme-label{
+  font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:.1em;
+  color: var(--chalk-faint); cursor:pointer; user-select:none; transition: color .15s;
+}
+.theme-toggle .theme-label.active{ color: var(--gold); font-weight:600; }
+.theme-switch{ position:relative; display:inline-block; width:42px; height:23px; flex:none; cursor:pointer; }
+.theme-switch input{
+  position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1;
+}
+.theme-switch-track{
+  position:absolute; inset:0; background: var(--bg); border:1px solid var(--line); border-radius:999px;
+  transition: background .2s ease, border-color .2s ease;
+}
+.theme-switch-thumb{
+  position:absolute; top:2px; left:2px; width:17px; height:17px; border-radius:50%;
+  background: var(--gold); box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  transition: transform .2s ease, background .2s ease;
+}
+.theme-switch input:checked ~ .theme-switch-track .theme-switch-thumb{ transform: translateX(19px); }
+.theme-switch input:focus-visible ~ .theme-switch-track{ outline:2px solid var(--gold); outline-offset:2px; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <div class="hero">
+    <div>
+      <p class="eyebrow">About</p>
+      <div style="display:flex; align-items:baseline; gap:14px;">
+        <h1>Phonogenesis Nova</h1>
+        <a href="index.html" data-theme-link class="btn secondary tooltip-host" style="padding:8px 14px; font-size:13px;" aria-describedby="backToAppTooltip">← Back to app<span class="custom-tooltip" id="backToAppTooltip" role="tooltip">Back to the app</span></a>
+      </div>
+    </div>
+    <div class="theme-toggle" role="group" aria-label="Theme">
+      <label class="theme-label active" id="themeLabelDark" for="themeToggleInput">Dark Theme</label>
+      <label class="theme-switch tooltip-host tooltip-left" aria-describedby="themeSwitchTooltip">
+        <input type="checkbox" id="themeToggleInput" aria-label="Toggle between dark and light theme">
+        <span class="theme-switch-track"><span class="theme-switch-thumb"></span></span>
+        <span class="custom-tooltip" id="themeSwitchTooltip" role="tooltip">Switch between dark and light theme</span>
+      </label>
+      <label class="theme-label" id="themeLabelLight" for="themeToggleInput">Light Theme</label>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>What it is</h2>
+    <p class="lead">Phonogenesis Nova is an online tool for constructing novel phonological data. It is meant both for students, as a way to practice solving phonology problems, and for instructors, to construct new data sets for assignments and tests. Hints are available while solving a problem.</p>
+    <p>Phonogenesis Nova is a completely new implementation of the original Phonogenesis. It's in active development and extends the classic version in a number of ways:</p>
+    <ul>
+      <li>Data sets can be reproduced by entering the same seed ID number.</li>
+      <li>New solving hints include highlighting of unfaithful allophones.</li>
+      <li>Data sets are available as formatted tables, unformatted lists, or LaTeX tabular code.</li>
+      <li>Output style is customizable, including data numbering and the addition or removal of brackets and quotes.</li>
+      <li>Mouseover tooltips explain what each control does.</li>
+    </ul>
+    <div class="cta-row">
+      <a class="btn" href="index.html" data-theme-link target="_blank" rel="noopener">Launch Phonogenesis Nova</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>How to cite</h2>
+    <p>Please cite Phonogenesis Nova as follows (adjusted to suit your style guide):</p>
+    <div class="citation">Sanders, Nathan. 2026–present. <i>Phonogenesis Nova: A revised application for generating novel phonological data</i>. Software/website. <a href="https://sanders.phonologist.org/Phonogenesis-Nova/" target="_blank" rel="noopener">https://sanders.phonologist.org/Phonogenesis-Nova/</a></div>
+  </div>
+
+  <div class="panel">
+    <h2>The classic version</h2>
+    <p class="funding-note">Development of the classic version of Phonogenesis was funded by an Advanced Teaching and Learning in Arts &amp; Science grant from the University of Toronto Faculty of Arts &amp; Science, overseen by Nathan Sanders and Peter Jurgec, primarily coded by Junan Zhao, Chaerin Song, and Luke Zhang, and aided by Joshua Han, Youhai Li, and Samuel McCulloch. It is no longer in active development, but for now, it remains available at <a href="https://phonogenesis.accelsnow.com/" target="_blank" rel="noopener">https://phonogenesis.accelsnow.com</a>.</p>
+    <p>If you need to cite the classic version of Phonogenesis, please use the following:</p>
+    <div class="citation">Sanders, Nathan, Peter Jurgec, Junan Zhao, Chaerin Song, and Luke Zhang. 2021–2026. <i>Phonogenesis: An application for generating novel phonological data</i>. Software/website. <a href="https://phonogenesis.accelsnow.com/" target="_blank" rel="noopener">https://phonogenesis.accelsnow.com</a></div>
+  </div>
+
+  <p class="footnote">Phonogenesis Nova is ©2026 <a href="https://sanders.phonologist.org/" target="_blank" rel="noopener">Nathan Sanders</a>. All rights reserved.</p>
+</div>
+<script>
+const el = id => document.getElementById(id);
+
+// ---------- theme toggle (dark = default, light = opt-in) ----------
+// Identical mechanism to index.html's — see the matching comment there for
+// the full rationale. Two persistence layers work together so this page and
+// index.html agree on theme even when localStorage isn't actually shared
+// between them (some browsers, notably Safari, partition file:// pages into
+// separate storage per file):
+//   1. localStorage, wrapped in try/catch (file:// and locked-down browser
+//      settings can make it throw rather than just being absent).
+//   2. A `#theme=light`/`#theme=dark` URL hash, read on load and treated as
+//      authoritative over localStorage when present, kept in sync via
+//      `history.replaceState` on every toggle, and copied onto every
+//      outgoing `[data-theme-link]` link (the "Back to app" link and the
+//      "Launch Phonogenesis Nova" button, both pointing at index.html) so
+//      clicking through carries today's theme choice along with it.
+// A fresh browser/profile with nothing stored and no hash always starts on
+// dark, per spec.
+const THEME_STORAGE_KEY = 'phonogenesisNovaTheme';
+function themeFromHash() {
+  const m = location.hash.match(/theme=(light|dark)/);
+  return m ? m[1] : null;
+}
+function setThemeLinkHashes(theme) {
+  document.querySelectorAll('[data-theme-link]').forEach(a => {
+    a.href = a.href.split('#')[0] + '#theme=' + theme;
+  });
+}
+function applyTheme(theme) {
+  const isLight = theme === 'light';
+  document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
+  el('themeToggleInput').checked = isLight;
+  el('themeLabelDark').classList.toggle('active', !isLight);
+  el('themeLabelLight').classList.toggle('active', isLight);
+  setThemeLinkHashes(theme);
+}
+function loadInitialTheme() {
+  const fromHash = themeFromHash();
+  if (fromHash) {
+    try { localStorage.setItem(THEME_STORAGE_KEY, fromHash); } catch (e) { /* ignore */ }
+    return fromHash;
+  }
+  try { return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark'; }
+  catch (e) { return 'dark'; }
+}
+const initialTheme = loadInitialTheme();
+applyTheme(initialTheme);
+try { history.replaceState(null, '', '#theme=' + initialTheme); } catch (e) { /* ignore */ }
+el('themeToggleInput').addEventListener('change', e => {
+  const theme = e.target.checked ? 'light' : 'dark';
+  applyTheme(theme);
+  try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch (e) { /* ignore — theme still applies for this session */ }
+  try { history.replaceState(null, '', '#theme=' + theme); } catch (e) { /* ignore */ }
+});
+</script>
+</body>
+</html>

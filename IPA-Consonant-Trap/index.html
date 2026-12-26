@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>IPA Consonant Trap</title>
+<style>
+  :root {
+    --bg: #1e2230;
+    --panel: #272c3f;
+    --panel-light: #2f3548;
+    --border: #3a4058;
+    --text: #eef0f6;
+    --text-dim: #9aa0b4;
+    --accent: #5ac8fa;
+    --good: #4caf50;
+    --bad: #e05c5c;
+    --ipa-font: "Times New Roman", Times, "Liberation Serif", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app { max-width: 1180px; margin: 0 auto; padding: 16px 16px 60px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: 0.5px; }
+
+  .title-row { display: flex; align-items: center; gap: 8px; }
+  .about-btn {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+    font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .about-btn:hover { border-color: var(--accent); color: var(--text); }
+  .about-btn.active { background: var(--accent); border-color: var(--accent); color: #0b1b22; }
+
+  .setup-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  button { font-family: inherit; cursor: pointer; }
+  .action-btn {
+    background: var(--accent); color: #0b1b22; border: none;
+    padding: 10px 20px; border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer;
+  }
+  .action-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .action-btn:disabled { opacity: 0.4; cursor: default; }
+  .action-btn.secondary { background: var(--border); color: var(--text); }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(10,12,20,0.65);
+    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10000;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay-card {
+    background: var(--panel); border-radius: 12px; padding: 24px; max-width: 460px; width: 100%;
+    max-height: 85vh; overflow-y: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .overlay-card h2 { margin: 0 0 12px; font-size: 18px; }
+  .overlay-card p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--text); }
+  .overlay-card ul { margin: 0 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--text); }
+  .overlay-card b, .overlay-card strong { color: var(--text); }
+  .overlay-card .notes-heading { font-size: 12px; color: var(--text); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .ipa-symbol { font-family: var(--ipa-font); }
+
+  .status-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px; font-size: 13px; color: var(--text-dim); gap: 10px; flex-wrap: wrap;
+  }
+  .status-row b { color: var(--text); }
+
+  /* Tray */
+  .panel {
+    background: var(--panel); border-radius: 12px;
+    padding: 20px; margin-bottom: 16px;
+  }
+  #tray-wrap h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-dim); margin: 0 0 10px; }
+  #tray {
+    display: flex; flex-wrap: wrap; gap: 8px; min-height: 46px;
+    border: 1.5px dashed transparent; border-radius: 8px; padding: 4px; transition: border-color .15s, background .15s;
+  }
+  #tray.drop-hover { border-color: var(--accent); background: rgba(90,200,250,0.06); }
+
+  .tile {
+    position: relative; user-select: none; touch-action: none;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 10px 7px 12px; border-radius: 7px; font-size: 0.82rem; font-weight: 600;
+    color: #0e1015; cursor: grab; border: 1px solid rgba(0,0,0,0.15);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  }
+  .tile.dark { color: #f2f3f7; border: 2px solid #d4af37; }
+  .tile .count-badge {
+    background: rgba(0,0,0,0.22); border-radius: 999px; padding: 1px 7px; font-size: 0.72rem; font-weight: 700;
+  }
+  .tile.depleted { opacity: 0.32; cursor: not-allowed; filter: grayscale(0.4); }
+  .tile.dragging { opacity: 0.25; }
+  .tile .remove-btn {
+    margin-left: 2px; background: rgba(0,0,0,0.25); border: none; color: inherit; border-radius: 50%;
+    width: 16px; height: 16px; font-size: 11px; line-height: 16px; text-align: center; padding: 0; cursor: pointer;
+  }
+
+  /* Board */
+  #board {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+  }
+  @media (max-width: 860px) { #board { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { #board { grid-template-columns: 1fr; } }
+
+  .grid-space {
+    background: var(--panel); border-radius: 12px;
+    padding: 10px; min-height: 150px; display: flex; flex-direction: column; gap: 8px;
+    transition: box-shadow .15s ease, background .15s ease;
+  }
+  .grid-space.drop-hover { box-shadow: 0 0 0 2px var(--accent); background: rgba(90,200,250,0.05); }
+  .grid-space .gs-head { display: flex; justify-content: space-between; align-items: center; }
+  .grid-space .gs-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); }
+  .grid-space .gs-count { font-size: 0.72rem; color: var(--text-dim); }
+
+  .untrapped-row {
+    display: flex; flex-wrap: wrap; gap: 5px; min-height: 30px; padding: 4px;
+    border-radius: 6px; background: rgba(255,255,255,0.02);
+  }
+
+  .symbol-chip {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: 6px; background: var(--panel-light);
+    border: 1px solid var(--border); font-size: 1.35rem; cursor: help;
+    font-family: var(--ipa-font);
+  }
+  .symbol-chip.small { width: 26px; height: 26px; font-size: 1.1rem; }
+
+  .clusters-wrap {
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .trap-cluster {
+    box-sizing: border-box; flex: 0 0 calc(50% - 3px); max-width: calc(50% - 3px); min-width: 120px;
+    border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .trap-cluster .trap-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .trap-cluster .captured { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 2px; }
+
+  #dragGhost {
+    position: fixed; pointer-events: none; z-index: 9999; opacity: 0.95;
+    transform: translate(-50%, -50%); display: none;
+  }
+
+  #tooltip {
+    position: fixed; z-index: 9998; background: #1c2130; color: var(--text); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; pointer-events: none; display: none; max-width: 220px;
+  }
+
+  #endgame {
+    position: fixed; inset: 0; background: rgba(10,12,20,0.65); display: none;
+    align-items: center; justify-content: center; z-index: 10000; padding: 20px;
+  }
+  #endgame.open { display: flex; }
+  #endgame .card {
+    background: var(--panel); border-radius: 12px; padding: 24px;
+    max-width: 420px; width: 100%; text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  #endgame .card h2 { margin-top: 0; font-size: 18px; }
+  #endgame .score-big { font-size: 2.4rem; font-weight: 800; margin: 8px 0; }
+  #endgame .breakdown { text-align: left; font-size: 0.85rem; color: var(--text-dim); margin: 14px 0; line-height: 1.6; }
+  #endgame .breakdown b { color: var(--text); }
+  #endgame .footer-row { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+
+  footer.copyright { text-align: center; font-size: 11px; color: var(--text-dim); margin-top: 20px; opacity: 0.7; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title-row">
+      <h1>IPA Consonant Trap</h1>
+      <button class="about-btn" id="aboutBtn" aria-label="How to play IPA Consonant Trap">?</button>
+      <a class="about-btn" id="rulesBtn" href="ipa-trap-rules.pdf" target="_blank" rel="noopener noreferrer" aria-label="Open the official rules (PDF) in a new tab" title="Full official rules (PDF)">📖</a>
+    </div>
+    <div class="setup-row">
+      <button class="action-btn secondary" id="btnNew">New Game</button>
+      <button class="action-btn" id="btnFinish">Finish &amp; Score</button>
+    </div>
+  </header>
+
+  <div class="overlay" id="aboutOverlay" hidden>
+    <div class="overlay-card">
+      <h2>How to play</h2>
+      <p>Drag a description into a region to trap the matching symbols inside it. A symbol is trapped as soon as it shares a region with any descriptor tile that matches it &mdash; trap every symbol on the board to win.</p>
+      <ul>
+        <li><strong>Drop a descriptor tile into a region</strong>: it immediately traps every currently-untrapped symbol in that region that matches it.</li>
+        <li><strong>Drag a descriptor tile back out</strong> (to the tray, or into another region): the symbols it was trapping go free again. If another descriptor tile still in that region can trap them, they are re-trapped automatically.</li>
+        <li><strong>Grey tiles</strong> are singletons &mdash; only one copy exists, so use it where it counts.</li>
+        <li><strong>Voiced / voiceless</strong> (dark tiles) match almost everything on the board, but there is only one copy of each, so they can only be used in a single region. Save them for last!</li>
+        <li>Lateral approximants/fricatives and the lateral click can be trapped by <b>lateral</b> or by their other manner/place. Labial&#8209;palatal <span class="ipa-symbol">[ɥ]</span> and labial&#8209;velar <span class="ipa-symbol">[ʍ]</span> can be trapped by either place they belong to or by their manner.</li>
+        <li>Click any symbol to see its full phonetic name and what descriptors it would be trapped by.</li>
+      </ul>
+      <h3 class="notes-heading">Scoring</h3>
+      <p>On Finish &amp; Score: +10 for each of <b>voiced</b> and <b>voiceless</b> left unused, +1 for every other descriptor tile left unused, and &minus;10 for each symbol still untrapped.</p>
+    </div>
+  </div>
+
+  <div id="tray-wrap" class="panel">
+    <div class="status-row">
+      <span>Trapped: <b id="statTrapped">0</b>/<b id="statTotal">0</b></span>
+      <span>Live score: <b id="statScore">0</b></span>
+    </div>
+    <h2>Descriptor tray</h2>
+    <div id="tray"></div>
+  </div>
+
+  <div id="board"></div>
+
+  <footer class="copyright">©2026 Nathan Sanders. All rights reserved.</footer>
+</div>
+
+<div id="dragGhost" class="tile"></div>
+<div id="tooltip"></div>
+
+<div id="endgame">
+  <div class="card">
+    <h2 id="egTitle">Game Over</h2>
+    <div class="score-big" id="egScore">0</div>
+    <div class="breakdown" id="egBreakdown"></div>
+    <div class="footer-row">
+      <button class="action-btn" id="btnPlayAgain">Play Again</button>
+      <button class="action-btn secondary" id="btnKeepPlaying">Keep Playing</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------------------------------------------------------
+   * 1. DATA: non-English IPA consonant symbols
+   * ------------------------------------------------------------- */
+  const RAW_SYMBOLS = [
+    { ipa: 'ʈ', name: 'voiceless retroflex plosive', place: ['retroflex'], manner: 'plosive', voicing: 'voiceless' },
+    { ipa: 'ɖ', name: 'voiced retroflex plosive', place: ['retroflex'], manner: 'plosive', voicing: 'voiced' },
+    { ipa: 'c', name: 'voiceless palatal plosive', place: ['palatal'], manner: 'plosive', voicing: 'voiceless' },
+    { ipa: 'ɟ', name: 'voiced palatal plosive', place: ['palatal'], manner: 'plosive', voicing: 'voiced' },
+    { ipa: 'q', name: 'voiceless uvular plosive', place: ['uvular'], manner: 'plosive', voicing: 'voiceless' },
+    { ipa: 'ɢ', name: 'voiced uvular plosive', place: ['uvular'], manner: 'plosive', voicing: 'voiced' },
+    { ipa: 'ʡ', name: 'voiceless epiglottal plosive', place: ['epiglottal'], manner: 'plosive', voicing: 'voiceless' },
+    { ipa: 'ɱ', name: 'voiced labiodental nasal stop', place: ['labiodental'], manner: 'nasal', voicing: 'voiced' },
+    { ipa: 'ɳ', name: 'voiced retroflex nasal stop', place: ['retroflex'], manner: 'nasal', voicing: 'voiced' },
+    { ipa: 'ɲ', name: 'voiced palatal nasal stop', place: ['palatal'], manner: 'nasal', voicing: 'voiced' },
+    { ipa: 'ɴ', name: 'voiced uvular nasal stop', place: ['uvular'], manner: 'nasal', voicing: 'voiced' },
+    { ipa: 'ʙ', name: 'voiced bilabial trill', place: ['bilabial'], manner: 'trill', voicing: 'voiced' },
+    { ipa: 'r', name: 'voiced alveolar trill', place: ['alveolar'], manner: 'trill', voicing: 'voiced' },
+    { ipa: 'ʀ', name: 'voiced uvular trill', place: ['uvular'], manner: 'trill', voicing: 'voiced' },
+    { ipa: 'ⱱ', name: 'voiced labiodental flap', place: ['labiodental'], manner: 'flap', voicing: 'voiced' },
+    { ipa: 'ɾ', name: 'voiced alveolar flap', place: ['alveolar'], manner: 'flap', voicing: 'voiced' },
+    { ipa: 'ɽ', name: 'voiced retroflex flap', place: ['retroflex'], manner: 'flap', voicing: 'voiced' },
+    { ipa: 'ɺ', name: 'voiced alveolar lateral flap', place: ['alveolar'], manner: 'flap', voicing: 'voiced', lateral: true },
+    { ipa: 'ɸ', name: 'voiceless bilabial fricative', place: ['bilabial'], manner: 'fricative', voicing: 'voiceless' },
+    { ipa: 'β', name: 'voiced bilabial fricative', place: ['bilabial'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'ʂ', name: 'voiceless retroflex fricative', place: ['retroflex'], manner: 'fricative', voicing: 'voiceless' },
+    { ipa: 'ʐ', name: 'voiced retroflex fricative', place: ['retroflex'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'ç', name: 'voiceless palatal fricative', place: ['palatal'], manner: 'fricative', voicing: 'voiceless' },
+    { ipa: 'ʝ', name: 'voiced palatal fricative', place: ['palatal'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'x', name: 'voiceless velar fricative', place: ['velar'], manner: 'fricative', voicing: 'voiceless' },
+    { ipa: 'ɣ', name: 'voiced velar fricative', place: ['velar'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'χ', name: 'voiceless uvular fricative', place: ['uvular'], manner: 'fricative', voicing: 'voiceless' },
+    { ipa: 'ʁ', name: 'voiced uvular fricative', place: ['uvular'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'ħ', name: 'voiceless pharyngeal fricative', place: ['pharyngeal'], manner: 'fricative', voicing: 'voiceless' },
+    { ipa: 'ʕ', name: 'voiced pharyngeal fricative', place: ['pharyngeal'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'ʜ', name: 'voiceless epiglottal fricative', place: ['epiglottal'], manner: 'fricative', voicing: 'voiceless' },
+    { ipa: 'ʢ', name: 'voiced epiglottal fricative', place: ['epiglottal'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'ɦ', name: 'voiced glottal fricative', place: ['glottal'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'ɕ', name: 'voiceless alveolopalatal fricative', place: ['alveolopalatal'], manner: 'fricative', voicing: 'voiceless' },
+    { ipa: 'ʑ', name: 'voiced alveolopalatal fricative', place: ['alveolopalatal'], manner: 'fricative', voicing: 'voiced' },
+    { ipa: 'ɬ', name: 'voiceless alveolar lateral fricative', place: ['alveolar'], manner: 'fricative', voicing: 'voiceless', lateral: true },
+    { ipa: 'ɮ', name: 'voiced alveolar lateral fricative', place: ['alveolar'], manner: 'fricative', voicing: 'voiced', lateral: true },
+    { ipa: 'ʍ', name: 'voiceless labial-velar approximant', place: ['bilabial', 'velar'], manner: 'approximant', voicing: 'voiceless' },
+    { ipa: 'ʋ', name: 'voiced labiodental approximant', place: ['labiodental'], manner: 'approximant', voicing: 'voiced' },
+    { ipa: 'ɻ', name: 'voiced retroflex approximant', place: ['retroflex'], manner: 'approximant', voicing: 'voiced' },
+    { ipa: 'ɰ', name: 'voiced velar approximant', place: ['velar'], manner: 'approximant', voicing: 'voiced' },
+    { ipa: 'ɥ', name: 'voiced labial-palatal approximant', place: ['bilabial', 'palatal'], manner: 'approximant', voicing: 'voiced' },
+    { ipa: 'ɹ', name: 'voiced alveolar approximant', place: ['alveolar'], manner: 'approximant', voicing: 'voiced' },
+    { ipa: 'ɭ', name: 'voiced retroflex lateral approximant', place: ['retroflex'], manner: 'approximant', voicing: 'voiced', lateral: true },
+    { ipa: 'ʎ', name: 'voiced palatal lateral approximant', place: ['palatal'], manner: 'approximant', voicing: 'voiced', lateral: true },
+    { ipa: 'ʟ', name: 'voiced velar lateral approximant', place: ['velar'], manner: 'approximant', voicing: 'voiced', lateral: true },
+    { ipa: 'ʘ', name: 'voiceless bilabial click', place: ['bilabial'], manner: 'click', voicing: 'voiceless' },
+    { ipa: 'ǀ', name: 'voiceless dental click', place: ['dental'], manner: 'click', voicing: 'voiceless' },
+    { ipa: 'ǃ', name: 'voiceless alveolar click', place: ['alveolar'], manner: 'click', voicing: 'voiceless' },
+    { ipa: 'ǂ', name: 'voiceless palatal click', place: ['palatal'], manner: 'click', voicing: 'voiceless' },
+    { ipa: 'ǁ', name: 'voiceless alveolar lateral click', place: ['alveolar'], manner: 'click', voicing: 'voiceless', lateral: true },
+    { ipa: 'ɓ', name: 'voiced bilabial implosive', place: ['bilabial'], manner: 'implosive', voicing: 'voiced' },
+    { ipa: 'ɗ', name: 'voiced alveolar implosive', place: ['alveolar'], manner: 'implosive', voicing: 'voiced' },
+    { ipa: 'ʄ', name: 'voiced palatal implosive', place: ['palatal'], manner: 'implosive', voicing: 'voiced' },
+    { ipa: 'ɠ', name: 'voiced velar implosive', place: ['velar'], manner: 'implosive', voicing: 'voiced' },
+    { ipa: 'ʛ', name: 'voiced uvular implosive', place: ['uvular'], manner: 'implosive', voicing: 'voiced' },
+    { ipa: 'pʼ', name: 'voiceless bilabial ejective', place: ['bilabial'], manner: 'ejective', voicing: 'voiceless' },
+    { ipa: 'cʼ', name: 'voiceless palatal ejective', place: ['palatal'], manner: 'ejective', voicing: 'voiceless' },
+    { ipa: 'kʼ', name: 'voiceless velar ejective', place: ['velar'], manner: 'ejective', voicing: 'voiceless' },
+    { ipa: 'qʼ', name: 'voiceless uvular ejective', place: ['uvular'], manner: 'ejective', voicing: 'voiceless' },
+  ];
+
+  function matches(symbol, tag) {
+    if (tag === 'lateral') return !!symbol.lateral;
+    if (tag === 'voiced' || tag === 'voiceless') return symbol.voicing === tag;
+    if (symbol.place.indexOf(tag) !== -1) return true;
+    if (symbol.manner === tag) return true;
+    return false;
+  }
+
+  // Descriptor colours and copy counts taken directly from the original game's
+  // spreadsheet (13 grey singletons, 9 colours with 2-3 copies, voiced/voiceless
+  // at 1 copy each as the deliberately scarce "last resort" tiles).
+  const GREY_COLOR = '#8b909f';
+  const DARK_COLOR = '#1c2130';
+  const DESCRIPTOR_CONFIG = {
+    // grey singletons — 1 copy each
+    labiodental:    { label: 'labiodental',    copies: 1, colorClass: 'grey' },
+    dental:         { label: 'dental',         copies: 1, colorClass: 'grey' },
+    pharyngeal:     { label: 'pharyngeal',     copies: 1, colorClass: 'grey' },
+    glottal:        { label: 'glottal',        copies: 1, colorClass: 'grey' },
+    epiglottal:     { label: 'epiglottal',     copies: 1, colorClass: 'grey' },
+    alveolopalatal: { label: 'alveolopalatal', copies: 1, colorClass: 'grey' },
+    trill:          { label: 'trill',          copies: 1, colorClass: 'grey' },
+    flap:           { label: 'flap/tap',       copies: 1, colorClass: 'grey' },
+    ejective:       { label: 'ejective',       copies: 1, colorClass: 'grey' },
+    // colours — 2 or 3 copies
+    nasal:        { label: 'nasal stop',  copies: 2, colorClass: 'colored', color: '#bfa100' }, // gold
+    click:        { label: 'click',       copies: 2, colorClass: 'colored', color: '#b1b1ef' }, // lavender
+    plosive:      { label: 'plosive',     copies: 2, colorClass: 'colored', color: '#a78bfa' }, // purple
+    velar:        { label: 'velar',       copies: 2, colorClass: 'colored', color: '#60a5fa' }, // blue
+    palatal:      { label: 'palatal',     copies: 2, colorClass: 'colored', color: '#e879f9' }, // magenta
+    lateral:      { label: 'lateral',     copies: 2, colorClass: 'colored', color: '#22d3ee' }, // cyan
+    implosive:    { label: 'implosive',   copies: 2, colorClass: 'colored', color: '#d2b48c' }, // tan
+    bilabial:     { label: 'bilabial',    copies: 3, colorClass: 'colored', color: '#98fb98' }, // mint
+    retroflex:    { label: 'retroflex',   copies: 3, colorClass: 'colored', color: '#22ba59' }, // green
+    uvular:       { label: 'uvular',      copies: 3, colorClass: 'colored', color: '#ffeb80' }, // yellow
+    alveolar:     { label: 'alveolar',    copies: 3, colorClass: 'colored', color: '#fb923c' }, // orange
+    approximant:  { label: 'approximant', copies: 3, colorClass: 'colored', color: '#f87171' }, // red
+    fricative:    { label: 'fricative',   copies: 3, colorClass: 'colored', color: '#f9a8d4' }, // pink
+    // dark — 1 copy each, the powerful last-resort tiles
+    voiced:    { label: 'voiced',    copies: 1, colorClass: 'dark' },
+    voiceless: { label: 'voiceless', copies: 1, colorClass: 'dark' },
+  };
+
+  const DESCRIPTIONS = Object.entries(DESCRIPTOR_CONFIG).map(([tag, cfg]) => {
+    const matchCount = RAW_SYMBOLS.filter(s => matches(s, tag)).length;
+    const color = cfg.color || (cfg.colorClass === 'grey' ? GREY_COLOR : DARK_COLOR);
+    return { tag, label: cfg.label, matchCount, copies: cfg.copies, colorClass: cfg.colorClass, color };
+  }).sort((a, b) => {
+    const order = { grey: 0, colored: 1, dark: 2 };
+    return order[a.colorClass] - order[b.colorClass] || a.label.localeCompare(b.label);
+  });
+
+  const DESC_BY_TAG = Object.fromEntries(DESCRIPTIONS.map(d => [d.tag, d]));
+
+  const NUM_GRIDS = 6;
+
+  /* ---------------------------------------------------------------
+   * 2. STATE
+   * ------------------------------------------------------------- */
+  let state = null;
+
+  function shuffledSymbols() {
+    const arr = RAW_SYMBOLS.map((s, i) => ({ ...s, uid: 'sym-' + i }));
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function newGame() {
+    const symbols = shuffledSymbols();
+    const grids = Array.from({ length: NUM_GRIDS }, (_, i) => ({ id: 'grid-' + i, symbolUids: [], instances: [] }));
+    symbols.forEach((s, i) => { grids[i % NUM_GRIDS].symbolUids.push(s.uid); });
+
+    const symbolMap = Object.fromEntries(symbols.map(s => [s.uid, s]));
+    const trayCounts = Object.fromEntries(DESCRIPTIONS.map(d => [d.tag, d.copies]));
+
+    state = { symbolMap, grids, trayCounts, nextInstId: 1, finished: false };
+    render();
+  }
+
+  /* Recompute which symbols are trapped in a grid, first-fit by placement order. */
+  function computeTrapping(grid) {
+    const trappedBy = {}; // symbolUid -> instId
+    grid.symbolUids.forEach(uid => {
+      const sym = state.symbolMap[uid];
+      for (const inst of grid.instances) {
+        if (matches(sym, inst.tag)) { trappedBy[uid] = inst.instId; break; }
+      }
+    });
+    return trappedBy;
+  }
+
+  function totalTrappedCount() {
+    let n = 0;
+    state.grids.forEach(g => {
+      const t = computeTrapping(g);
+      n += Object.keys(t).length;
+    });
+    return n;
+  }
+
+  function totalSymbolCount() {
+    return state.grids.reduce((n, g) => n + g.symbolUids.length, 0);
+  }
+
+  function liveScore() {
+    let score = 0;
+    // state.trayCounts already tracks exactly how many copies of each descriptor
+    // remain unplaced, so the bonus is driven by that live count (and therefore
+    // by whatever copies/tags DESCRIPTOR_CONFIG currently defines) instead of a
+    // binary "was this tag used at all" check.
+    DESCRIPTIONS.forEach(d => {
+      const unused = state.trayCounts[d.tag] || 0;
+      score += unused * ((d.tag === 'voiced' || d.tag === 'voiceless') ? 10 : 1);
+    });
+    const trapped = totalTrappedCount();
+    const total = totalSymbolCount();
+    score += -10 * (total - trapped);
+    return score;
+  }
+
+  /* ---------------------------------------------------------------
+   * 3. RENDER
+   * ------------------------------------------------------------- */
+  const trayEl = document.getElementById('tray');
+  const boardEl = document.getElementById('board');
+  const statTrapped = document.getElementById('statTrapped');
+  const statTotal = document.getElementById('statTotal');
+  const statScore = document.getElementById('statScore');
+
+  function tileEl(desc, opts) {
+    opts = opts || {};
+    const el = document.createElement('div');
+    el.className = 'tile ' + (desc.colorClass === 'dark' ? 'dark' : '');
+    el.style.background = desc.color;
+    el.dataset.tag = desc.tag;
+    if (opts.instId) el.dataset.instId = opts.instId;
+    const label = document.createElement('span');
+    label.textContent = desc.label;
+    el.appendChild(label);
+    if (opts.showCount) {
+      const badge = document.createElement('span');
+      badge.className = 'count-badge';
+      badge.textContent = '×' + opts.count;
+      el.appendChild(badge);
+    }
+    if (opts.removable) {
+      const rm = document.createElement('button');
+      rm.className = 'remove-btn';
+      rm.textContent = '✕';
+      rm.title = 'Remove and release symbols';
+      rm.addEventListener('click', (e) => { e.stopPropagation(); removeInstance(opts.gridId, opts.instId); });
+      el.appendChild(rm);
+    }
+    if (opts.depleted) el.classList.add('depleted');
+    return el;
+  }
+
+  function symbolChipEl(uid, small) {
+    const sym = state.symbolMap[uid];
+    const chip = document.createElement('div');
+    chip.className = 'symbol-chip' + (small ? ' small' : '');
+    chip.textContent = sym.ipa;
+    chip.title = sym.name;
+    chip.addEventListener('click', () => showTooltip(chip, sym.name));
+    return chip;
+  }
+
+  function render() {
+    renderTray();
+    renderBoard();
+    const trapped = totalTrappedCount();
+    const total = totalSymbolCount();
+    statTrapped.textContent = trapped;
+    statTotal.textContent = total;
+    statScore.textContent = liveScore();
+    if (trapped === total && total > 0 && !state.finished) {
+      state.finished = true;
+      setTimeout(() => finishGame(true), 250);
+    }
+  }
+
+  function renderTray() {
+    trayEl.innerHTML = '';
+    DESCRIPTIONS.forEach(desc => {
+      const remaining = state.trayCounts[desc.tag];
+      if (remaining <= 0) return; // fully used up: drop it from the tray so it shrinks over time
+      const el = tileEl(desc, { showCount: true, count: remaining });
+      attachDragSource(el, { source: 'tray', tag: desc.tag });
+      trayEl.appendChild(el);
+    });
+  }
+
+  function renderBoard() {
+    boardEl.innerHTML = '';
+    state.grids.forEach((grid, idx) => {
+      const trappedBy = computeTrapping(grid);
+      const gsEl = document.createElement('div');
+      gsEl.className = 'grid-space';
+      gsEl.dataset.gridId = grid.id;
+
+      const head = document.createElement('div');
+      head.className = 'gs-head';
+      const title = document.createElement('div');
+      title.className = 'gs-title';
+      title.textContent = 'Region ' + (idx + 1);
+      const count = document.createElement('div');
+      count.className = 'gs-count';
+      const trappedHere = Object.keys(trappedBy).length;
+      count.textContent = trappedHere + '/' + grid.symbolUids.length + ' trapped';
+      head.appendChild(title); head.appendChild(count);
+      gsEl.appendChild(head);
+
+      const untrappedUids = grid.symbolUids.filter(uid => !trappedBy[uid]);
+      const untrappedRow = document.createElement('div');
+      untrappedRow.className = 'untrapped-row';
+      untrappedUids.forEach(uid => untrappedRow.appendChild(symbolChipEl(uid)));
+      gsEl.appendChild(untrappedRow);
+
+      const clustersWrap = document.createElement('div');
+      clustersWrap.className = 'clusters-wrap';
+      grid.instances.forEach(inst => {
+        const desc = DESC_BY_TAG[inst.tag];
+        const cluster = document.createElement('div');
+        cluster.className = 'trap-cluster';
+        if (desc.colorClass === 'dark') {
+          cluster.style.background = hexToRgba(desc.color, 0.5);
+          cluster.style.border = '1.5px solid #d4af37';
+        } else {
+          cluster.style.background = hexToRgba(desc.color, 0.16);
+          cluster.style.border = '1px solid ' + hexToRgba(desc.color, 0.55);
+        }
+
+        const th = document.createElement('div');
+        th.className = 'trap-head';
+        th.appendChild(tileEl(desc, { removable: true, gridId: grid.id, instId: inst.instId }));
+        cluster.appendChild(th);
+
+        attachDragSource(th.firstChild, { source: 'grid', gridId: grid.id, instId: inst.instId, tag: inst.tag });
+
+        const captured = document.createElement('div');
+        captured.className = 'captured';
+        grid.symbolUids.filter(uid => trappedBy[uid] === inst.instId).forEach(uid => {
+          captured.appendChild(symbolChipEl(uid, true));
+        });
+        cluster.appendChild(captured);
+        clustersWrap.appendChild(cluster);
+      });
+      gsEl.appendChild(clustersWrap);
+
+      boardEl.appendChild(gsEl);
+    });
+  }
+
+  function hexToRgba(hex, alpha) {
+    const h = hex.replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16), g = parseInt(h.substring(2, 4), 16), b = parseInt(h.substring(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  /* ---------------------------------------------------------------
+   * 4. GAME ACTIONS
+   * ------------------------------------------------------------- */
+  function placeInstance(gridId, tag) {
+    if (state.trayCounts[tag] <= 0) return;
+    state.trayCounts[tag] -= 1;
+    const grid = state.grids.find(g => g.id === gridId);
+    grid.instances.push({ instId: 'inst-' + (state.nextInstId++), tag });
+    render();
+  }
+
+  function removeInstance(gridId, instId) {
+    const grid = state.grids.find(g => g.id === gridId);
+    const idx = grid.instances.findIndex(i => i.instId === instId);
+    if (idx === -1) return null;
+    const [inst] = grid.instances.splice(idx, 1);
+    state.trayCounts[inst.tag] += 1;
+    render();
+    return inst;
+  }
+
+  function moveInstance(fromGridId, instId, toGridId) {
+    if (fromGridId === toGridId) return;
+    const fromGrid = state.grids.find(g => g.id === fromGridId);
+    const idx = fromGrid.instances.findIndex(i => i.instId === instId);
+    if (idx === -1) return;
+    const [inst] = fromGrid.instances.splice(idx, 1);
+    const toGrid = state.grids.find(g => g.id === toGridId);
+    toGrid.instances.push({ instId: inst.instId, tag: inst.tag });
+    render();
+  }
+
+  /* ---------------------------------------------------------------
+   * 5. DRAG & DROP (pointer-events based, works for mouse + touch)
+   * ------------------------------------------------------------- */
+  const ghost = document.getElementById('dragGhost');
+  let dragCtx = null;
+
+  function attachDragSource(el, info) {
+    el.addEventListener('pointerdown', (e) => startDrag(e, el, info));
+  }
+
+  function startDrag(e, el, info) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    dragCtx = { info, startX: e.clientX, startY: e.clientY, moved: false };
+    el.classList.add('dragging');
+    ghost.className = 'tile ' + (DESC_BY_TAG[info.tag].colorClass === 'dark' ? 'dark' : '');
+    ghost.style.background = DESC_BY_TAG[info.tag].color;
+    ghost.textContent = DESC_BY_TAG[info.tag].label;
+    ghost.style.display = 'block';
+    positionGhost(e.clientX, e.clientY);
+
+    const onMove = (ev) => {
+      if (!dragCtx) return;
+      dragCtx.moved = true;
+      positionGhost(ev.clientX, ev.clientY);
+      updateHover(ev.clientX, ev.clientY);
+    };
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      el.classList.remove('dragging');
+      ghost.style.display = 'none';
+      clearHover();
+      handleDrop(ev.clientX, ev.clientY, info);
+      dragCtx = null;
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function positionGhost(x, y) { ghost.style.left = x + 'px'; ghost.style.top = y + 'px'; }
+
+  let lastHoverEl = null;
+  function updateHover(x, y) {
+    const target = dropTargetAt(x, y);
+    if (lastHoverEl && lastHoverEl !== target) lastHoverEl.classList.remove('drop-hover');
+    if (target) target.classList.add('drop-hover');
+    lastHoverEl = target;
+  }
+  function clearHover() { if (lastHoverEl) lastHoverEl.classList.remove('drop-hover'); lastHoverEl = null; }
+
+  function dropTargetAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const grid = el.closest('.grid-space');
+    if (grid) return grid;
+    const tray = el.closest('#tray-wrap');
+    if (tray) return trayEl;
+    return null;
+  }
+
+  function handleDrop(x, y, info) {
+    const target = dropTargetAt(x, y);
+    if (!target) return; // dropped nowhere meaningful: no-op
+    if (target === trayEl) {
+      if (info.source === 'grid') removeInstance(info.gridId, info.instId);
+      return; // dragging fresh tray tile onto tray: no-op
+    }
+    const gridId = target.dataset.gridId;
+    if (!gridId) return;
+    if (info.source === 'tray') {
+      placeInstance(gridId, info.tag);
+    } else if (info.source === 'grid') {
+      moveInstance(info.gridId, info.instId, gridId);
+    }
+  }
+
+  /* ---------------------------------------------------------------
+   * 6. TOOLTIP
+   * ------------------------------------------------------------- */
+  const tooltipEl = document.getElementById('tooltip');
+  function showTooltip(anchor, text) {
+    const rect = anchor.getBoundingClientRect();
+    tooltipEl.textContent = text;
+    tooltipEl.style.left = rect.left + 'px';
+    tooltipEl.style.top = (rect.top - 34) + 'px';
+    tooltipEl.style.display = 'block';
+    clearTimeout(showTooltip._t);
+    showTooltip._t = setTimeout(() => { tooltipEl.style.display = 'none'; }, 1800);
+  }
+  document.addEventListener('scroll', () => { tooltipEl.style.display = 'none'; }, true);
+
+  /* ---------------------------------------------------------------
+   * 7. END GAME
+   * ------------------------------------------------------------- */
+  const endgameEl = document.getElementById('endgame');
+  function finishGame(won) {
+    let voicingBonus = 0, otherBonus = 0, unusedOther = 0, unusedVoicing = 0;
+    DESCRIPTIONS.forEach(d => {
+      const unused = state.trayCounts[d.tag] || 0;
+      if (unused > 0) {
+        if (d.tag === 'voiced' || d.tag === 'voiceless') { voicingBonus += 10 * unused; unusedVoicing += unused; }
+        else { otherBonus += unused; unusedOther += unused; }
+      }
+    });
+    const trapped = totalTrappedCount();
+    const total = totalSymbolCount();
+    const unmatchedPenalty = -10 * (total - trapped);
+    const score = voicingBonus + otherBonus + unmatchedPenalty;
+
+    document.getElementById('egTitle').textContent = won ? 'All symbols trapped!' : 'Game Ended';
+    document.getElementById('egScore').textContent = score;
+    document.getElementById('egBreakdown').innerHTML =
+      `<div><b>${trapped}/${total}</b> symbols trapped (${total - trapped} unmatched × -10 = ${unmatchedPenalty})</div>` +
+      `<div><b>${unusedVoicing}</b> of voiced/voiceless unused × +10 = ${voicingBonus}</div>` +
+      `<div><b>${unusedOther}</b> other descriptions unused × +1 = ${otherBonus}</div>` +
+      `<div style="margin-top:8px; color: var(--text-dim)">25 is a good score, 30 is excellent.</div>`;
+    endgameEl.classList.add('open');
+  }
+
+  document.getElementById('btnPlayAgain').addEventListener('click', () => { endgameEl.classList.remove('open'); newGame(); });
+  document.getElementById('btnKeepPlaying').addEventListener('click', () => { endgameEl.classList.remove('open'); state.finished = false; });
+  document.getElementById('btnFinish').addEventListener('click', () => finishGame(false));
+  document.getElementById('btnNew').addEventListener('click', () => { if (confirm('Start a new game? Current progress will be lost.')) newGame(); });
+  const aboutBtn = document.getElementById('aboutBtn');
+  const aboutOverlay = document.getElementById('aboutOverlay');
+  function toggleAbout(show) {
+    const open = show !== undefined ? show : aboutOverlay.hidden;
+    aboutOverlay.hidden = !open;
+    aboutBtn.classList.toggle('active', open);
+  }
+  aboutBtn.addEventListener('click', () => toggleAbout());
+  aboutOverlay.addEventListener('click', (e) => { if (e.target === aboutOverlay) toggleAbout(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !aboutOverlay.hidden) toggleAbout(false); });
+
+  /* ---------------------------------------------------------------
+   * 8. INIT
+   * ------------------------------------------------------------- */
+  newGame();
+})();
+</script>
+</body>
+</html>

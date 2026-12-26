@@ -1,0 +1,39 @@
+﻿Acoustics,
+periodic,A type of wave that repeats.
+aperiodic,A type of wave that does not repeat.
+transient,A very short aperiodic wave.
+white noise,A long continuous aperiodic wave.
+compression,An area of high pressure in a pressure wave.
+rarefaction,An area of low pressure in a pressure wave.
+pascal,A unit of pressure equal to 1 N/m².
+hertz,A unit of frequency equal to 1 cycle/sec.
+simple wave,A basic type of wave consisting of a single sine wave.
+complex wave,A wave made by summing multiple simple waves.
+period,The amount of time it takes for a periodic wave to go through one cycle.
+frequency,The number of cycles a periodic wave goes through in a given amount of time.
+amplitude,The degree of variation from a given baseline in a wave.
+wavelength,The physical length of one cycle in a periodic wave.
+speed of sound,"How fast pressure variations travel, which is about 35,000 cm/sec in warm moist air."
+fundamental frequency,"The greatest common factor of the component frequencies of a wave, symbolzed by F0."
+greatest common factor,Mathematical calculation used to compute F0 for a complex wave.
+harmonics,Integer multiples of F0.
+resonant frequency,A specific frequency that an object naturally vibrates at.
+bandwidth,The width of the range of frequencies that resonate in a source-filter model.
+tube models,Simplified approximations for vowel articulations that are useful for easy calculation of resonant frequencies.
+half-open tube,"The kind of tube model used to approximate [ə], the front and back cavities of low vowels, and the front cavity of high unrounded vowels."
+open tube,The kind of tube model used to approximate the construction between the tongue and palate for high vowels.
+closed tube,The kind of tube model used to approximate the back cavity of high vowels.
+helmholtz resonator,A special complex tube (made up of an open tube and a closed tube) with notably low frequency resonance.
+acoustic coupling,Deviation in resonant frequencies that occurs at tube junctures.
+formant,The result of neighbouring harmonics from a glottal sound wave being amplified by the filtering effects of resonance in the mouth.
+first formant,"An acoustic property that corresponds closely to vowel height, symbolized by F1."
+second formant,"An acoustic property that corresponds closely to vowel backness, symbolized by F2."
+spectrum,"A 2-dimensional visual representation of sound waves, showing amplitude vs. frequency."
+spectrogram,"A 3-dimensional visual representation of sound waves, showing frequency vs. time, with amplitude coded as darkness."
+lip rounding,"An articulation that typically causes lowering of formants, especially F2."
+high vowels,Phones like [i] and [u] that typically have a low F1.
+low vowels,Phones like [æ] and [ɑ] that typically have a high F1.
+front vowels,Phones like [i] and [e] that typically have a high F2.
+back vowels,Phones like [u] and [ɑ] that typically have a low F2.
+testosterone,A hormone associated with male puberty that affects F0 of the human voice.
+estrogen,A hormone associated with female puberty that does not affect F0 of the human voice.

@@ -1,0 +1,18 @@
+﻿rule type,target,change,left,right,description
+final devoicing,obstruent,voiceless,,#,Obstruents are voiceless at the end of a word.
+final devoicing,obstruent stop,voiceless,,#,Obstruent stops are voiceless at the end of a word.
+final devoicing,C,voiceless,,#,Consonants are voiceless at the end of a word.
+final devoicing,C|V,voiceless,,#,All segments are voiceless at the end of a word.
+final devoicing,V,voiceless,voiceless,#,Word-final vowels are voiceless when preceded by a voiceless consonant.
+lenition,obstruent,voiced,V,V,Obstruents are voiced between vowels.
+lenition,continuant,voiced,V,V,Fricatives are voiced between vowels.
+lenition,plosive,voiced continuant,V,V,Plosives are voiced and spirantized between vowels.
+lenition,obstruent,voiced,sonorant,sonorant,Obstruents are voiced between sonorants and vowels.
+lenition,continuant,voiced,sonorant,sonorant,Fricatives are voiced between sonorants and vowels.
+lenition,stop,voiced,sonorant,sonorant,Stops are voiced between sonorants and vowels.
+assimilation,V,nasal,nasal stop,,Vowels are nasalized after nasal stops.
+assimilation,V,nasal,,nasal stop,Vowels are nasalized before nasal stops.
+assimilation,V high,voiceless,voiceless,voiceless,High vowels are voiceless between voiceless consonants.
+vowel harmony,V,nasal,V nasal,,"Vowels are nasalized when preceded by a nasalized vowel, regardless of intervening consonants."
+special,l,d,high V,,/l/ is pronounced [d] after high vowels.
+special,l,d,,high V,/l/ is pronounced [d] before high vowels.

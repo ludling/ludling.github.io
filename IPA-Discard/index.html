@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPA Discard</title>
+<style>
+  :root {
+    --bg: #1e2230;
+    --panel: #272c3f;
+    --accent: #5ac8fa;
+    --good: #4caf50;
+    --bad: #e05c5c;
+    --text: #eef0f6;
+    --muted: #9aa0b4;
+    --ipa-font: "Times New Roman", Times, "Liberation Serif", serif;
+    /* Card metrics as custom properties (rather than hardcoded px throughout)
+       so the mobile media query below can scale everything — card size and
+       its symbol/description text together — with a handful of overrides
+       instead of touching every rule individually. */
+    --card-w: 56px;
+    --card-h: 78px;
+    --sym-size: 27px;
+    --cap-size: 7px;
+    --wild-header-size: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 60px;
+  }
+  .wrap { width: 100%; max-width: 720px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: 0.5px; }
+
+  .title-row { display: flex; align-items: center; gap: 8px; }
+  .about-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #3a4058;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .about-btn:hover { border-color: var(--accent); color: var(--text); }
+  .about-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0b1b22;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 12, 20, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 10;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay-card {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 460px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .overlay-card h2 { margin: 0 0 12px; font-size: 18px; }
+  .overlay-card p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--text); }
+  .overlay-card ul { margin: 0 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--text); }
+  .overlay-card code {
+    background: #1c2130;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+  .ref-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; font-size: 12.5px; color: var(--muted); margin: 4px 0 14px; }
+  .ref-grid h3 { grid-column: 1 / -1; font-size: 12px; color: var(--text); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .ref-grid .full { grid-column: 1 / -1; line-height: 1.5; }
+  .notes-heading { font-size: 12px; color: var(--text); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+
+  /* CSS-only tooltip: shows instantly on hover/focus, no native title delay. */
+  .tooltip { position: relative; }
+  .tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 108%;
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    background: #11151f;
+    color: var(--text);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    z-index: 5;
+  }
+  /* Touch devices have no real "hover to leave" gesture — tapping a button
+     satisfies :hover (and sometimes :focus-visible) with nothing to ever
+     clear it, so a tapped tooltip just gets stuck showing until the next
+     unrelated tap. Scoping the trigger to devices with an actual pointer
+     capable of hovering sidesteps that outright, rather than trying to
+     patch it with JS touch handlers; keyboard :focus-visible on desktop is
+     unaffected, since pointer/hover describe the primary pointing device,
+     not how focus was reached. */
+  @media (hover: hover) and (pointer: fine) {
+    .tooltip:hover::after,
+    .tooltip:focus-visible::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  }
+  .tooltip:not([data-tooltip])::after,
+  .tooltip[data-tooltip=""]::after { content: none; }
+
+  .setup-row { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+
+  .numbots-options { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .numbots-btn {
+    background: #2f3548;
+    border: 2px solid #3a4058;
+    color: var(--text);
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+  .numbots-btn:hover { border-color: var(--accent); }
+  .numbots-label { display: block; }
+  .numbots-names { display: block; margin-top: 5px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+  .numbots-tag { color: var(--accent); font-weight: 600; }
+
+  /* Show/Hide descriptions button matches the New Game button's size and
+     shape (padding, radius, weight, font-size) — only the colour differs,
+     to signal that it toggles a mode rather than starting something new. */
+  .help-toggle-btn {
+    position: relative;
+    background: #3a4058;
+    color: var(--text);
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .help-toggle-btn:hover { filter: brightness(1.08); }
+  /* Pure-CSS fixed-width trick: the "sizer" holds the wider of the two
+     labels ("Show descriptions") in normal flow — invisible but still
+     occupying width — so the button never resizes when the visible label
+     toggles to the shorter "Hide descriptions". It keeps its natural line
+     height (rather than collapsing to 0) so the button's overall height
+     matches a plain single-line button like New Game; the visible label is
+     absolutely positioned on top of it so there's no double height. */
+  .help-toggle-btn .htb-sizer { visibility: hidden; display: block; white-space: nowrap; }
+  .help-toggle-btn .htb-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+
+  .panel {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  #turnInfo { color: var(--text); font-weight: 600; }
+  #roundInfo { color: var(--muted); font-weight: 600; }
+
+  /* ---- board layout ---- */
+  .board { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  /* top/side zones stack the coloured player-region box above its (separate,
+     uncoloured) action caption; both have reserved height/width so neither
+     the hand growing/shrinking nor an action line appearing/changing shifts
+     the rest of the board */
+  .zone-top-wrap { position: relative; }
+  .zone-top { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 140px; }
+  .zone-middle { display: grid; grid-template-columns: 190px 1fr 190px; align-items: center; gap: 6px; }
+  .zone-side { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 140px; }
+  .zone-center { display: flex; justify-content: center; align-items: flex-start; gap: 26px; padding: 6px 0; }
+  .zone-bottom-label { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .opponent-zone {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 6px;
+    border-radius: 10px;
+    transition: box-shadow 0.2s ease;
+  }
+  .bot-badge { position: absolute; top: 4px; left: 6px; font-size: 22.5px; line-height: 1; pointer-events: none; }
+  /* thinking-level badge, top right — small enough to leave room for the
+     name — click opens the .intel-picker popover over this same zone */
+  .brain-badge {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: 13px;
+    line-height: 1;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+  /* covers this one bot's whole zone (name/badge/cards) while choosing —
+     same "hide what isn't needed, don't shift the board" idea as the wild
+     card's active-symbol choice */
+  .intel-picker {
+    position: absolute;
+    inset: 0;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px;
+  }
+  .intel-picker-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  /* two aligned columns: brains right-aligned, adjective left-aligned */
+  .intel-brain { flex: 0 0 34px; text-align: right; }
+  .intel-label { flex: 1; text-align: left; }
+  .intel-picker-option:hover { background: rgba(255, 255, 255, 0.08); border-color: var(--accent); }
+  .intel-picker-option.current { border-color: var(--accent); }
+  /* each bot's picker takes on their own player colour instead of the
+     generic accent, matching how their name is already coloured */
+  .region-yellow .intel-picker { border-color: #f0c83c; }
+  .region-red .intel-picker { border-color: #e05c5c; }
+  .region-cyan .intel-picker { border-color: #5ac8fa; }
+  .region-purple .intel-picker { border-color: #b06fe0; }
+  .region-yellow .intel-picker-option:hover, .region-yellow .intel-picker-option.current { border-color: #f0c83c; }
+  .region-red .intel-picker-option:hover, .region-red .intel-picker-option.current { border-color: #e05c5c; }
+  .region-cyan .intel-picker-option:hover, .region-cyan .intel-picker-option.current { border-color: #5ac8fa; }
+  .region-purple .intel-picker-option:hover, .region-purple .intel-picker-option.current { border-color: #b06fe0; }
+  .opponent-name { font-size: 15px; font-weight: 700; color: var(--text); white-space: nowrap; }
+  /* robot names take on their own player's highlight colour instead of
+     plain white, matching the region's active-turn glow */
+  .region-yellow .opponent-name { color: #f0c83c; }
+  .region-red .opponent-name { color: #e05c5c; }
+  .region-cyan .opponent-name { color: #5ac8fa; }
+  .region-purple .opponent-name { color: #b06fe0; }
+  /* same text formatting as the central .message.info style, so a bot's
+     "played/drew" line reads consistently with the user's own messages.
+     Lives outside the coloured player-region box, in its own reserved
+     width/height slot, so it never shifts surrounding elements. */
+  .opponent-action { font-size: 15px; font-weight: 500; color: var(--muted); text-align: center; min-height: 40px; width: 190px; line-height: 1.25; }
+  /* all three robot areas are the same fixed width — wide enough to hold
+     seven mini card-backs in a single row — regardless of position (top or
+     side) or actual hand size */
+  .opponent-cards { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 3px; width: 190px; min-height: 72px; }
+
+  /* per-player background regions */
+  .player-region { border-radius: 10px; padding: 6px 4px 2px; transition: box-shadow 0.2s ease; }
+  .player-region.active-turn { box-shadow: 0 0 0 2px var(--accent); }
+  .region-yellow { background: rgba(240, 200, 60, 0.16); }
+  .region-red { background: rgba(224, 92, 92, 0.16); }
+  .region-cyan { background: rgba(90, 200, 250, 0.16); }
+  .region-purple { background: rgba(176, 111, 224, 0.18); }
+  /* per-player active-turn highlight colour, matching that player's own
+     background colour instead of a single fixed accent */
+  .region-yellow.active-turn { box-shadow: 0 0 0 2px #f0c83c; }
+  .region-red.active-turn { box-shadow: 0 0 0 2px #e05c5c; }
+  .region-cyan.active-turn { box-shadow: 0 0 0 2px #5ac8fa; }
+  .region-purple.active-turn { box-shadow: 0 0 0 2px #b06fe0; }
+
+  .pile-group { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .pile-label { font-size: 11px; color: var(--muted); text-align: center; }
+
+  /* ---- cards ---- */
+  .card-shell {
+    width: var(--card-w);
+    height: var(--card-h);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    flex-shrink: 0;
+  }
+  .card-face {
+    background: #2f3548;
+    border: 2px solid #3a4058;
+    color: var(--text);
+  }
+  .card-face .sym { font-family: var(--ipa-font); font-size: var(--sym-size); font-weight: 400; line-height: 1; }
+  .card-face .cap { font-size: var(--cap-size); color: var(--muted); text-transform: lowercase; letter-spacing: 0.3px; line-height: 1.25; margin-top: 3px; text-align: center; padding: 0 2px; }
+  .card-face.wild-face { background: linear-gradient(135deg, #2b5c3d, #3e8256); }
+  /* the "waɪld" title takes a back seat to the actual IPA symbol(s), which
+     are what the player actually needs to read at a glance — pinned near
+     the top so the two option symbols (see .wild-opt below) can be placed
+     in the corners beneath/around it */
+  .card-face.wild-face .sym { position: absolute; top: 5px; left: 0; right: 0; text-align: center; font-family: var(--ipa-font); font-size: var(--wild-header-size); font-weight: 400; letter-spacing: 0.5px; color: var(--muted); }
+  .card-face.wild-face .cap { font-family: var(--ipa-font); text-transform: none; font-size: var(--sym-size); line-height: 1; color: var(--text); }
+  /* description for a *resolved* (single-symbol) wild active card, shown
+     under the big resolved symbol when Show Descriptions is on — same
+     small styling as a regular card's .cap, just under a different name
+     since .cap is already repurposed above for the big wild symbol itself */
+  .card-face.wild-face .wild-active-desc { font-size: var(--cap-size); color: var(--muted); text-transform: lowercase; letter-spacing: 0.3px; line-height: 1.25; margin-top: 3px; text-align: center; padding: 0 2px; }
+  /* an unresolved wild's two options sit side by side on one line, at full
+     regular-card symbol size, vertically centred in the space between the
+     "waɪld" header and the bottom of the card. Three flex spacers (1x, 2x,
+     1x — edge/mid/edge) lay them out as "xAxxBx": the gap between the two
+     symbols is always exactly twice as wide as each edge buffer. */
+  .wild-opts { position: absolute; top: 21px; left: 0; right: 0; bottom: 5px; display: flex; align-items: center; }
+  .wild-opt { font-family: var(--ipa-font); font-size: var(--sym-size); font-weight: 400; line-height: 1; color: var(--text); flex: none; }
+  .wild-spacer { flex: 1 1 0; min-width: 2px; }
+  .wild-spacer.wild-spacer-mid { flex: 2 1 0; }
+
+  .card-back-shell { background: #555b70; border: 2px solid #767d99; }
+  .card-back-shell .inner {
+    background: #2f3548;
+    border-radius: 5px;
+    width: 76%;
+    height: 66%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-style: italic;
+    color: #dfe2ee;
+  }
+  .mini-back { width: 24px; height: 34px; border-radius: 4px; box-shadow: none; }
+  .mini-back .inner { font-size: 5.5px; border-radius: 2px; }
+
+  .hand-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 8px 0 4px; min-height: 90px; }
+  .hand-card { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease; }
+  .hand-card:hover { transform: translateY(-6px); }
+  .hand-card.selected { border-color: var(--accent); transform: translateY(-10px); box-shadow: 0 0 10px rgba(90,200,250,0.65); }
+  .hand-card.selected .card-face { border-color: var(--accent); }
+  .hand-card.turn-off { opacity: 0.5; cursor: default; }
+  .hand-card.turn-off:hover { transform: none; }
+  /* the card being dragged fades in place; the drop target below (the
+     active card) is what shows the "you can drop here" feedback */
+  .hand-card.dragging { opacity: 0.35; }
+
+  .draw-pile-shell { cursor: pointer; transition: filter 0.15s ease, opacity 0.15s ease; }
+  .draw-pile-shell:hover { filter: brightness(1.15); }
+  .draw-pile-shell.turn-off { opacity: 0.55; cursor: default; }
+  .draw-pile-shell.turn-off:hover { filter: none; }
+
+  .active-card-shell { cursor: pointer; transition: filter 0.15s ease, box-shadow 0.15s ease; }
+  .active-card-shell:hover { filter: brightness(1.1); }
+  .active-card-shell.drag-over { filter: brightness(1.25); box-shadow: 0 0 0 3px var(--accent); }
+
+  /* Play animation: a floating clone travels from the played card's on-screen
+     position to the active card, growing (for robot mini-backs) and/or
+     flipping face-up along the way. It's sized/positioned at the destination
+     from the start; an initial CSS transform makes it *appear* to start at
+     the source, then transitions to identity — so growth, movement, and the
+     3D flip all animate together over the same duration. */
+  .flying-card {
+    position: fixed;
+    z-index: 60;
+    pointer-events: none;
+    transition: transform 0.5s cubic-bezier(0.3, 0.1, 0.2, 1);
+  }
+  .flying-card .flip-perspective { width: 100%; height: 100%; perspective: 700px; }
+  .flying-card .flip-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.5s ease;
+  }
+  .flying-card .flip-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+    backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+  .flying-card .flip-front { background: #555b70; border: 2px solid #767d99; }
+  .flying-card .flip-front .inner {
+    background: #2f3548;
+    border-radius: 5px;
+    width: 76%;
+    height: 66%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-style: italic;
+    color: #dfe2ee;
+  }
+  .flying-card .flip-back {
+    background: #2f3548;
+    border: 2px solid #3a4058;
+    color: var(--text);
+    transform: rotateY(180deg);
+  }
+  .flying-card .flip-back .sym { font-family: var(--ipa-font); font-size: var(--sym-size); font-weight: 400; line-height: 1; }
+  .flying-card .flip-back .cap { font-size: var(--cap-size); color: var(--muted); text-transform: lowercase; letter-spacing: 0.3px; line-height: 1.25; margin-top: 3px; text-align: center; padding: 0 2px; }
+  /* an unresolved drawn wild card is revealed the same way it looks in-hand */
+  .flying-card .flip-back.wild-face { background: linear-gradient(135deg, #2b5c3d, #3e8256); }
+  .flying-card .flip-back.wild-face .sym { position: absolute; top: 5px; left: 0; right: 0; text-align: center; font-size: var(--wild-header-size); letter-spacing: 0.5px; color: var(--muted); }
+  .flying-card .flip-back.wild-face .cap { font-family: var(--ipa-font); text-transform: none; font-size: var(--sym-size); line-height: 1; color: var(--text); }
+  .flying-card .flip-back.wild-face .wild-active-desc { font-size: var(--cap-size); color: var(--muted); text-transform: lowercase; letter-spacing: 0.3px; line-height: 1.25; margin-top: 3px; text-align: center; padding: 0 2px; }
+
+  @keyframes shake {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-8px); }
+    40%, 60% { transform: translateX(8px); }
+  }
+  .shake { animation: shake 0.4s; }
+
+  .hand-info {
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 40px;
+    margin-bottom: 2px;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.35;
+  }
+  .hand-info.filled { color: var(--accent); font-style: normal; font-weight: 600; }
+
+  .message { text-align: center; font-size: 15px; font-weight: 600; min-height: 22px; margin: 8px 0 0; color: var(--text); }
+  .message.win { color: var(--good); }
+  .message.lose { color: var(--bad); }
+  .message.info { color: var(--muted); font-weight: 500; }
+
+  .footer-row { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+  .action-btn {
+    background: var(--accent);
+    color: #0b1b22;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .action-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .action-btn:disabled { opacity: 0.4; cursor: default; }
+  .action-btn.secondary { background: #3a4058; color: var(--text); }
+
+  .score { text-align: center; font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+  .copyright { text-align: center; font-size: 11px; color: var(--muted); margin-top: 20px; opacity: 0.7; }
+
+  /* wild choice — overlays the top player's area (not needed info while
+     choosing a symbol) instead of an inline panel that would push the rest
+     of the board down when it appears */
+  .wild-choice {
+    position: absolute;
+    inset: 0;
+    /* matches the wild card's own green face */
+    background: linear-gradient(135deg, #2b5c3d, #3e8256);
+    border: 2px solid #3e8256;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    z-index: 20;
+  }
+  .wild-choice[hidden] { display: none; }
+  .wild-choice-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .wild-options { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  /* wild-choice options are styled identically to a regular card face —
+     plain symbol, no brackets, no bold — just made clickable. This only
+     resets default <button> chrome; .card-shell/.card-face (also applied
+     to these buttons) supply the actual card look. */
+  .wild-choice-option {
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+    transition: filter 0.15s ease;
+  }
+  .wild-choice-option:hover { filter: brightness(1.15); }
+  /* lets the player back out of playing a wild card without committing to
+     either option — no general undo elsewhere, just for this one choice */
+  .wild-cancel-btn {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--bad);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: filter 0.15s ease;
+  }
+  .wild-cancel-btn:hover { filter: brightness(1.15); }
+
+  .ipa-symbol { font-family: var(--ipa-font); }
+
+  /* ============================================================
+     Mobile / narrow-window layout
+     Two things change below this width:
+       1) card + text sizing scales up (--card-w/h, --sym-size etc., plus a
+          handful of specific text elements) — small screens are typically
+          viewed close-up, so bigger is more legible, not less
+       2) each computer opponent's individual face-down mini-backs collapse
+          into a single stacked card with a "×N" count badge, since a full
+          row of up to 7 card-backs is what was forcing .zone-middle's rigid
+          190px side columns to overflow a phone-width viewport in the first
+          place. The mini-back DOM nodes themselves are unchanged (still one
+          per card, for the existing draw/play reflow animations to target;
+          see makeMiniBacks/animateDrawnCard/playMiniBackReflow) — only the
+          ones after the first are hidden here, which is also why the badge
+          reads its count from a data attribute set in makeMiniBacks rather
+          than from the number of (now mostly-hidden) child elements.
+     ============================================================ */
+  @media (max-width: 640px) {
+    body { padding: 16px 10px 40px; }
+
+    /* card size + text scale up together, everywhere .card-shell/.card-face
+       is used (hand, active card, draw pile, wild-choice options, the
+       flying animation clone) — see the --card-w & friends custom
+       properties used throughout the rules above */
+    :root {
+      --card-w: 64px;
+      --card-h: 90px;
+      --sym-size: 32px;
+      --cap-size: 9px;
+      --wild-header-size: 13px;
+    }
+
+    /* the central pile — draw pile + active card — gets an extra bump on
+       top of the general card size above, per request: this is the area
+       a player's eyes are on for most of the game */
+    .draw-pile-shell, .active-card-shell { width: 76px; height: 106px; }
+    .draw-pile-shell .inner { font-size: 13px; }
+    .active-card-shell .sym { font-size: 38px; }
+    .active-card-shell.wild-face .cap { font-size: 38px; }
+    .zone-center { gap: 14px; }
+
+    /* the rigid 190px side columns (sized to fit up to 7 full-size mini-
+       backs in a row) are what would otherwise force horizontal overflow
+       on a phone; both side columns shrink to just fit the single stacked
+       card + badge each opponent now shows instead */
+    /* .opponent-zone (the coloured region drawn *inside* each grid column)
+       carries its own 6px+6px horizontal padding, so .opponent-cards is
+       sized a bit narrower than the grid column itself — 54px content +
+       12px padding = the column's 66px, so the region's edge lines up with
+       the column rather than overflowing it. */
+    .zone-middle { grid-template-columns: 66px 1fr 66px; gap: 4px; }
+    .opponent-cards {
+      position: relative;
+      width: 54px;
+      min-height: 58px;
+    }
+    /* keep only the first mini-back on screen; it stands in for the whole
+       stack. (Left visible rather than removed so the existing per-card
+       draw/play animations still have a real element to target — see the
+       comment above this media query block.) */
+    .opponent-cards .mini-back { width: 34px; height: 47px; }
+    .opponent-cards .mini-back:not(:first-child) { display: none; }
+    .opponent-cards::after {
+      content: "×" attr(data-count);
+      position: absolute;
+      bottom: 2px;
+      right: 4px;
+      background: var(--accent);
+      color: #0b1b22;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 8px;
+      line-height: 1.4;
+      pointer-events: none;
+    }
+    /* an empty hand (last card just played) has no mini-back to badge —
+       0 would be a strange thing to show floating in an empty box anyway */
+    .opponent-cards:not(:has(.mini-back))::after { content: none; }
+
+    /* At desktop width the 🤖 icon (top-left) and 🧠 brain badge (top-right)
+       are both position:absolute, floating in the corners of the same row
+       the (centred, normal-flow) name occupies — there's enough width for
+       icon | name | brains side by side without colliding. A mobile-width
+       zone is too narrow for that: the name text now runs into both
+       badges. So here the icon/brains stay exactly where they are (still
+       forming a top line, left- and right-aligned) and the name instead
+       gets pushed down to its own line below them, via extra top padding
+       on the zone — which also means the zone needs a bit more reserved
+       height overall (see .zone-top/.zone-side below) so nothing shifts
+       around once real content (name, cards) is in.  */
+    .bot-badge { font-size: 18px; }
+    .opponent-zone { padding: 26px 6px 8px; }
+    .opponent-name { font-size: 14px; white-space: normal; line-height: 1.2; }
+    .opponent-action { font-size: 13px; width: 100%; min-height: 34px; }
+    .zone-top, .zone-side { min-height: 160px; }
+
+    .zone-bottom-label { font-size: 13px; }
+    .pile-label { font-size: 12px; }
+    .hand-info { font-size: 14px; }
+    /* native HTML5 drag-and-drop doesn't work on touch devices, so the
+       play instructions shouldn't tell a mobile player to drag — see the
+       .drag-hint span in renderHand() */
+    .drag-hint { display: none; }
+    .message { font-size: 16px; }
+    .wild-choice-title { font-size: 14px; }
+    #turnInfo, #roundInfo { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-row">
+      <h1>IPA Discard</h1>
+      <button class="about-btn" id="aboutBtn" aria-label="How to play IPA Discard">?</button>
+      <a class="about-btn tooltip" id="rulesBtn" href="ipa-discard-rules.pdf" target="_blank" rel="noopener noreferrer" aria-label="Open the official rules (PDF) in a new tab" data-tooltip="Full official rules (PDF)">📖</a>
+      <a class="about-btn tooltip" id="cardsBtn" href="ipa-discard-cards.pdf" target="_blank" rel="noopener noreferrer" aria-label="Open the print-and-play cards (PDF) in a new tab" data-tooltip="Print and play cards (PDF)">🃏</a>
+    </div>
+    <div class="setup-row">
+      <button class="action-btn secondary" id="newGameBtn">New Game</button>
+      <button class="help-toggle-btn tooltip" id="helpToggle" type="button"><span class="htb-sizer" aria-hidden="true">Show descriptions</span><span class="htb-label" id="helpToggleLabel"></span></button>
+    </div>
+  </header>
+
+  <div class="overlay" id="aboutOverlay" hidden>
+    <div class="overlay-card">
+      <h2>How to play</h2>
+      <p>Be the first to empty your hand by matching IPA symbols in your cards to the active card.</p>
+      <ul>
+        <li>On your turn, drag a card from your hand onto the face-up active card to play it — or select the card, then select the active card, if you'd rather click.</li>
+        <li>A play is only valid if your card shares its place or manner of articulation (or both) with the active card.</li>
+        <li>Instead of playing, you can click the face-down draw pile to draw a card. Drawing always ends your turn. If you cannot make a valid play, you must draw a card.</li>
+        <li>Green wild cards can be played on any active card. When you play a wild, you must pick one of its two symbols, which becomes the new active symbol.</li>
+        <li>By default, computer opponents play smartly (indicated by 🧠🧠🧠), but this can be adjusted down to make them easier to beat.</li>
+        <li>The first player to play their last card wins!</li>
+        <li>Use the Show descriptions button any time to show all cards' places and manners. You can re-hide these descriptions by clicking Hide descriptions.</li>
+      </ul>
+      <div class="ref-grid">
+        <h3>Places</h3>
+        <div class="full">bilabial, labiodental, dental, alveolar, retroflex, alveolopalatal, palatal, velar, uvular, pharyngeal, epiglottal</div>
+        <h3>Manners</h3>
+        <div class="full">plosive, implosive, ejective (stop and fricative), nasal stop, click (incl. lateral), pulmonic fricative (incl. lateral), trill/tap/flap (incl. lateral), approximant (incl. lateral)</div>
+      </div>
+      <h3 class="notes-heading">Symbol notes</h3>
+      <ul>
+        <li><span class="ipa-symbol">[r]</span> is the alveolar trill, not a cover symbol for the various pronunciations of the English rhotic</li>
+        <li>lateral airflow is ignored, so lateral fricatives count as fricatives, the lateral flap counts as a flap, etc.</li>
+        <li>the places of the clicks are bilabial <span class="ipa-symbol">[ʘ]</span>, dental <span class="ipa-symbol">[ǀ]</span>, alveolar <span class="ipa-symbol">[! ǁ]</span>, and palatal <span class="ipa-symbol">[ǂ]</span></li>
+        <li>the ejective fricatives <span class="ipa-symbol">[f’]</span> and <span class="ipa-symbol">[s’]</span> do not match with pulmonic fricatives, only with ejectives</li>
+        <li><span class="ipa-symbol">[ʍ]</span> counts as a velar approximant and <span class="ipa-symbol">[ɥ]</span> counts as a palatal approximant; their rounding is ignored</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="overlay" id="newGameOverlay" hidden>
+    <div class="overlay-card">
+      <h2>Start a new game</h2>
+      <p>How many players?</p>
+      <div class="numbots-options" id="numBotsOptions">
+        <button class="numbots-btn" data-n="1"><span class="numbots-label">👤+🤖</span><span class="numbots-names"></span></button>
+        <button class="numbots-btn" data-n="2"><span class="numbots-label">👤+🤖🤖</span><span class="numbots-names"></span></button>
+        <button class="numbots-btn" data-n="3"><span class="numbots-label">👤+🤖🤖🤖</span><span class="numbots-names"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="status-row">
+      <span id="roundInfo">Round: 1</span>
+      <span id="turnInfo">Loading…</span>
+    </div>
+
+    <div class="board" id="board">
+      <div class="zone-top-wrap" id="zoneTopWrap">
+        <div class="zone-top" id="zoneTop"></div>
+        <!-- overlays the top-player area (not needed info while choosing a
+             symbol) instead of pushing the rest of the board down -->
+        <div class="wild-choice" id="wildChoice" hidden>
+          <div class="wild-choice-title" id="wildChoiceTitle">Choose the new active symbol</div>
+          <div class="wild-options" id="wildOptions"></div>
+          <button class="wild-cancel-btn tooltip" id="wildCancelBtn" type="button" aria-label="Cancel playing this wild card" data-tooltip="Cancel">✕</button>
+        </div>
+      </div>
+      <div class="zone-middle">
+        <div class="zone-side" id="zoneLeft"></div>
+        <div class="zone-center">
+          <div class="pile-group">
+            <div class="card-shell card-back-shell draw-pile-shell tooltip" id="drawPile" tabindex="0" data-tooltip="Click to draw a card."><div class="inner">ipa</div></div>
+            <div class="pile-label">Draw pile: <span id="deckCount">0</span></div>
+          </div>
+          <div class="pile-group">
+            <div class="card-shell card-face active-card-shell tooltip" id="activeCard" tabindex="0"></div>
+            <div class="pile-label">Active card</div>
+          </div>
+        </div>
+        <div class="zone-side" id="zoneRight"></div>
+      </div>
+    </div>
+
+    <div class="hand-info" id="handInfo"></div>
+    <div class="player-region region-cyan" id="humanRegion">
+      <div class="zone-bottom-label">Your hand</div>
+      <div class="hand-row" id="handRow"></div>
+    </div>
+    <!-- the user's own recent-action line, positioned below their hand area
+         just like a computer player's action caption sits below their zone -->
+    <div class="message" id="message"></div>
+
+    <div class="score" id="score">Wins: 0 &nbsp;·&nbsp; Losses: 0</div>
+  </div>
+
+  <div class="copyright">©2026 Nathan Sanders. All rights reserved.</div>
+</div>
+
+<script>
+(function () {
+  /* ============================================================
+     Card data
+     62 unique IPA consonant symbols, each tagged with a place and
+     manner of articulation (following the physical IPA Discard
+     rules — general North American English consonants excluded).
+     ============================================================ */
+  const SYMBOLS = [
+    // plosives
+    { sym: "t̪", place: "dental", manner: "plosive" },
+    { sym: "d̪", place: "dental", manner: "plosive" },
+    { sym: "ʈ", place: "retroflex", manner: "plosive" },
+    { sym: "ɖ", place: "retroflex", manner: "plosive" },
+    { sym: "c", place: "palatal", manner: "plosive" },
+    { sym: "ɟ", place: "palatal", manner: "plosive" },
+    { sym: "q", place: "uvular", manner: "plosive" },
+    { sym: "ɢ", place: "uvular", manner: "plosive" },
+    { sym: "ʡ", place: "epiglottal", manner: "plosive" },
+    // implosives
+    { sym: "ɓ", place: "bilabial", manner: "implosive" },
+    { sym: "ɗ", place: "alveolar", manner: "implosive" },
+    { sym: "ʄ", place: "palatal", manner: "implosive" },
+    { sym: "ɠ", place: "velar", manner: "implosive" },
+    { sym: "ʛ", place: "uvular", manner: "implosive" },
+    // ejectives
+    { sym: "pʼ", place: "bilabial", manner: "ejective" },
+    { sym: "fʼ", place: "labiodental", manner: "ejective" },
+    { sym: "t̪ʼ", place: "dental", manner: "ejective" },
+    { sym: "sʼ", place: "alveolar", manner: "ejective" },
+    { sym: "cʼ", place: "palatal", manner: "ejective" },
+    { sym: "kʼ", place: "velar", manner: "ejective" },
+    // clicks
+    { sym: "ʘ", place: "bilabial", manner: "click" },
+    { sym: "ǀ", place: "dental", manner: "click" },
+    { sym: "!", place: "alveolar", manner: "click" },
+    { sym: "ǁ", place: "alveolar", manner: "click" },
+    { sym: "ǂ", place: "palatal", manner: "click" },
+    // nasal stops
+    { sym: "ɱ", place: "labiodental", manner: "nasal" },
+    { sym: "ɳ", place: "retroflex", manner: "nasal" },
+    { sym: "ɲ", place: "palatal", manner: "nasal" },
+    { sym: "ɴ", place: "uvular", manner: "nasal" },
+    // pulmonic fricatives
+    { sym: "ɸ", place: "bilabial", manner: "fricative" },
+    { sym: "β", place: "bilabial", manner: "fricative" },
+    { sym: "ɬ", place: "alveolar", manner: "fricative" },
+    { sym: "ɮ", place: "alveolar", manner: "fricative" },
+    { sym: "ʂ", place: "retroflex", manner: "fricative" },
+    { sym: "ʐ", place: "retroflex", manner: "fricative" },
+    { sym: "ɕ", place: "alveolopalatal", manner: "fricative" },
+    { sym: "ʑ", place: "alveolopalatal", manner: "fricative" },
+    { sym: "ç", place: "palatal", manner: "fricative" },
+    { sym: "ʝ", place: "palatal", manner: "fricative" },
+    { sym: "x", place: "velar", manner: "fricative" },
+    { sym: "ɣ", place: "velar", manner: "fricative" },
+    { sym: "χ", place: "uvular", manner: "fricative" },
+    { sym: "ʁ", place: "uvular", manner: "fricative" },
+    { sym: "ħ", place: "pharyngeal", manner: "fricative" },
+    { sym: "ʕ", place: "pharyngeal", manner: "fricative" },
+    { sym: "ʜ", place: "epiglottal", manner: "fricative" },
+    { sym: "ʢ", place: "epiglottal", manner: "fricative" },
+    // trills / taps / flaps
+    { sym: "ʙ", place: "bilabial", manner: "trill" },
+    { sym: "ⱱ", place: "labiodental", manner: "trill" },
+    { sym: "r", place: "alveolar", manner: "trill" },
+    { sym: "ɺ", place: "alveolar", manner: "trill" },
+    { sym: "ɽ", place: "retroflex", manner: "trill" },
+    { sym: "ʀ", place: "uvular", manner: "trill" },
+    // approximants
+    { sym: "ʋ", place: "labiodental", manner: "approximant" },
+    { sym: "ɹ", place: "alveolar", manner: "approximant" },
+    { sym: "ɻ", place: "retroflex", manner: "approximant" },
+    { sym: "ɭ", place: "retroflex", manner: "approximant" },
+    { sym: "ʎ", place: "palatal", manner: "approximant" },
+    { sym: "ɥ", place: "palatal", manner: "approximant" },
+    { sym: "ɰ", place: "velar", manner: "approximant" },
+    { sym: "ʍ", place: "velar", manner: "approximant" },
+    { sym: "ʟ", place: "velar", manner: "approximant" }
+  ];
+
+  // one extra copy of each of these, two extra copies of the next set
+  const REPEAT_ONE = ["ɱ", "ⱱ", "t̪", "d̪", "ǀ", "ʡ", "ʜ", "ʢ"];
+  const REPEAT_TWO = ["ɕ", "ʑ", "ħ", "ʕ"];
+
+  // the 12 wild "replaces active card with [A] or [B]" cards
+  const WILDS = [
+    ["sʼ", "ʀ"], ["kʼ", "ɖ"], ["ɖ", "x"], ["ʂ", "ɢ"],
+    ["pʼ", "ʐ"], ["q", "ʝ"], ["c", "ɣ"], ["ɹ", "ç"],
+    ["!", "ɸ"], ["ʀ", "cʼ"], ["χ", "ɟ"], ["t̪", "ǂ"]
+  ];
+
+  const PLACE_LABEL = {
+    bilabial: "bilabial", labiodental: "labiodental", dental: "dental",
+    alveolar: "alveolar", retroflex: "retroflex", alveolopalatal: "alveolo-palatal",
+    palatal: "palatal", velar: "velar", uvular: "uvular",
+    pharyngeal: "pharyngeal", epiglottal: "epiglottal"
+  };
+  const MANNER_LABEL = {
+    plosive: "plosive", implosive: "implosive", ejective: "ejective",
+    click: "click", nasal: "nasal stop", fricative: "fricative",
+    trill: "trill/flap", approximant: "approximant"
+  };
+
+  // matches the .region-*.active-turn box-shadow colours, so the turn
+  // indicator text always agrees with the highlighted player area
+  const REGION_COLOR_HEX = { yellow: "#f0c83c", red: "#e05c5c", cyan: "#5ac8fa", purple: "#b06fe0" };
+
+  // names for computer opponents — sampled without replacement each game
+  const BOT_NAMES = [
+    "Ash", "Bender", "Chip", "Dolores", "Eve", "Flash", "Galatea", "Herbie",
+    "Ilia", "Jarvis", "Kitt", "Lisa", "Marvin", "Nand", "Olympia", "Ping",
+    "Qwerty", "Rosie", "Sparky", "Talos", "Uniq", "Vincent", "Wally", "Xor",
+    "Yorick", "Zoromes"
+  ];
+
+  // computer opponent difficulty levels — "remarkable" is the default
+  const INTELLIGENCE_LEVELS = ["remarkable", "clever", "decent"];
+  const INTELLIGENCE_BRAINS = { remarkable: "🧠🧠🧠", clever: "🧠🧠", decent: "🧠" };
+  const INTELLIGENCE_LABEL = { remarkable: "remarkable", clever: "clever", decent: "decent" };
+
+  function ipaSpan(sym) { return `<span class="ipa-symbol">[${sym}]</span>`; }
+  function descParen(place, manner) {
+    return showHelp ? ` (${PLACE_LABEL[place]}, ${MANNER_LABEL[manner]})` : "";
+  }
+  function descDash(place, manner) {
+    return showHelp ? ` — ${PLACE_LABEL[place]}, ${MANNER_LABEL[manner]}` : "";
+  }
+
+  function getSymbolData(sym) {
+    const found = SYMBOLS.find(s => s.sym === sym);
+    if (!found) console.warn("IPA Discard: unknown symbol in data —", sym);
+    return found;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  let uidCounter = 0;
+  function buildDeck() {
+    const cards = [];
+    SYMBOLS.forEach(s => cards.push({ id: uidCounter++, isWild: false, sym: s.sym, place: s.place, manner: s.manner }));
+    REPEAT_ONE.forEach(sym => {
+      const s = getSymbolData(sym);
+      cards.push({ id: uidCounter++, isWild: false, sym: s.sym, place: s.place, manner: s.manner });
+    });
+    REPEAT_TWO.forEach(sym => {
+      const s = getSymbolData(sym);
+      cards.push({ id: uidCounter++, isWild: false, sym: s.sym, place: s.place, manner: s.manner });
+      cards.push({ id: uidCounter++, isWild: false, sym: s.sym, place: s.place, manner: s.manner });
+    });
+    WILDS.forEach(pair => {
+      const options = pair.map(sym => {
+        const s = getSymbolData(sym);
+        return { sym: s.sym, place: s.place, manner: s.manner };
+      });
+      cards.push({ id: uidCounter++, isWild: true, options });
+    });
+    return cards; // 78 symbol cards + 12 wild cards = 90
+  }
+
+  /* ============================================================
+     Game state
+     ============================================================ */
+  let players = [];      // [{ idx, name, isHuman, position, hand: [] }]
+  let turnOrder = [];     // array of player indices, in clockwise play order
+  let currentTurnPos = 0; // index into turnOrder
+  let round = 1;           // increments each time play returns to the first player (the human)
+  let deck = [];
+  let discard = [];       // array of { card, sym, place, manner }; last = active card
+  let selectedId = null;
+  let draggedCardId = null;  // id of the hand card currently mid-drag, if any — tracked as
+                              // plain state (rather than read from event.dataTransfer, whose
+                              // payload isn't readable during dragover in most browsers, and
+                              // isn't implemented at all by test harnesses) so both the real
+                              // drag gesture and jsdom-driven tests can rely on it
+  let gameOver = false;
+  let winnerIdx = null;    // set once the game ends, so the winner's area stays highlighted
+  let isBusy = false;      // true while a bot turn is pending/animating
+  let wins = 0, losses = 0;
+  let showHelp = false;      // whether place/manner descriptions are shown (hidden by default)
+  let gameStarted = false;    // true once "New Game" has been clicked at least once
+  let wildPending = false;    // true while the inline wild-symbol choice is showing
+  let prevNumBots = null;     // number of computer opponents in the last-started game
+  let prevBotNames = null;    // their names, for reuse when possible
+  let gameGen = 0;            // bumped each new game, to invalidate stale scheduled bot turns
+  let pendingPreviewNames = {}; // { 1: [...], 2: [...], 3: [...] } — names shown in the New Game
+                                 // overlay, reused verbatim if that count is actually chosen
+  let pendingPreviewIntelligence = {}; // { 1: [...], 2: [...], 3: [...] } — parallel to
+                                 // pendingPreviewNames, the intelligence level reused for a
+                                 // matching-count restart/rematch (read live off `players`)
+  let openIntelPickerIdx = null; // idx of the bot whose thinking-level picker is open, or null
+
+  const el = {
+    turnInfo: document.getElementById("turnInfo"),
+    roundInfo: document.getElementById("roundInfo"),
+    deckCount: document.getElementById("deckCount"),
+    zoneTop: document.getElementById("zoneTop"),
+    zoneLeft: document.getElementById("zoneLeft"),
+    zoneRight: document.getElementById("zoneRight"),
+    drawPile: document.getElementById("drawPile"),
+    activeCard: document.getElementById("activeCard"),
+    message: document.getElementById("message"),
+    handInfo: document.getElementById("handInfo"),
+    handRow: document.getElementById("handRow"),
+    humanRegion: document.getElementById("humanRegion"),
+    score: document.getElementById("score"),
+    newGameBtn: document.getElementById("newGameBtn"),
+    helpToggle: document.getElementById("helpToggle"),
+    helpToggleLabel: document.getElementById("helpToggleLabel"),
+    aboutBtn: document.getElementById("aboutBtn"),
+    aboutOverlay: document.getElementById("aboutOverlay"),
+    newGameOverlay: document.getElementById("newGameOverlay"),
+    numBotsOptions: document.getElementById("numBotsOptions"),
+    wildChoice: document.getElementById("wildChoice"),
+    wildChoiceTitle: document.getElementById("wildChoiceTitle"),
+    wildOptions: document.getElementById("wildOptions"),
+    wildCancelBtn: document.getElementById("wildCancelBtn")
+  };
+
+  function currentPlayer() { return players[turnOrder[currentTurnPos]]; }
+  function humanPlayer() { return players.find(p => p.isHuman); }
+  function isHumanTurn() { return gameStarted && !gameOver && !isBusy && !wildPending && currentPlayer().isHuman; }
+  // Whether "meta" buttons (New Game, About, Show/Hide descriptions, and the
+  // computer-count choices) should respond to a click: any time no game is
+  // in progress (before the first game, or after one ends), or during the
+  // human's own turn — but never mid-bot-turn/animation, which is what
+  // caused odd behaviour if e.g. New Game was clicked while a bot was
+  // playing. No visual/disabled styling is used — clicks are just ignored.
+  function metaButtonsEnabled() { return !gameStarted || gameOver || isHumanTurn(); }
+  function turnGuardMessage() {
+    if (!gameStarted) return "Click “New Game” to start playing.";
+    if (wildPending) return "Choose a symbol above first.";
+    return "Please wait for your turn.";
+  }
+
+  function logMessage(html, cls) {
+    el.message.innerHTML = html;
+    el.message.className = "message" + (cls ? " " + cls : "");
+  }
+
+  function cardMatches(card, activeEntry) {
+    if (card.isWild) return true;
+    return card.place === activeEntry.place || card.manner === activeEntry.manner;
+  }
+
+  function drawCard() {
+    if (deck.length === 0) {
+      // reshuffle: keep the active (top) card in place, shuffle the rest
+      const active = discard.pop();
+      deck = shuffle(discard.map(e => e.card));
+      discard = [active];
+    }
+    return deck.pop();
+  }
+
+  /* ============================================================
+     Setup
+     ============================================================ */
+  const POSITIONS_BY_COUNT = { 1: ["top"], 2: ["left", "right"], 3: ["left", "top", "right"] };
+
+  function setupPlayers(numBots, forcedNames, forcedIntelligence) {
+    const positions = POSITIONS_BY_COUNT[numBots];
+    const botNames = (forcedNames && forcedNames.length === numBots) ? forcedNames.slice() : shuffle(BOT_NAMES).slice(0, numBots);
+    const botIntelligence = (forcedIntelligence && forcedIntelligence.length === numBots) ? forcedIntelligence.slice() : null;
+    // colour identity: left = red, right = yellow, top = red if it's the only
+    // bot (numBots === 1), otherwise purple (the "third" bot alongside left/right).
+    // The human is cyan, matching the accent colour used for card selection.
+    function colorForPosition(pos) {
+      if (pos === "left") return "red";
+      if (pos === "right") return "yellow";
+      if (pos === "top") return numBots === 1 ? "red" : "purple";
+      return "cyan";
+    }
+    players = [{ idx: 0, name: "You", isHuman: true, position: "bottom", color: "cyan", hand: [], lastAction: "" }];
+    for (let i = 0; i < numBots; i++) {
+      players.push({
+        idx: i + 1, name: botNames[i], isHuman: false, position: positions[i],
+        color: colorForPosition(positions[i]), hand: [], lastAction: "",
+        intelligence: (botIntelligence && botIntelligence[i]) || "remarkable"
+      });
+    }
+    // clockwise order starting from the human: bottom -> left -> top -> right
+    const order = ["bottom", "left", "top", "right"];
+    turnOrder = order
+      .map(pos => players.find(p => p.position === pos))
+      .filter(Boolean)
+      .map(p => p.idx);
+  }
+
+  function startGame(numBots, forcedNames, forcedIntelligence) {
+    gameGen++;
+    gameStarted = true;
+    openIntelPickerIdx = null;
+    setupPlayers(numBots, forcedNames, forcedIntelligence);
+    prevNumBots = numBots;
+    prevBotNames = players.filter(p => !p.isHuman).map(p => p.name);
+    deck = shuffle(buildDeck());
+    discard = [];
+    selectedId = null;
+    gameOver = false;
+    winnerIdx = null;
+    isBusy = false;
+    currentTurnPos = 0; // human always starts
+    round = 1;
+    logMessage("", "");
+
+    for (let round = 0; round < 5; round++) {
+      players.forEach(p => p.hand.push(drawCard()));
+    }
+
+    // if the starting active card is a wild, bury it and keep drawing until
+    // a non-wild card comes up to actually start the game on — no player
+    // choice involved, so nobody has to pick a symbol before their own turn
+    let first = drawCard();
+    while (first.isWild) {
+      pushDiscard(first, 0); // buried card; its resolved entry is never shown or matched against
+      first = drawCard();
+    }
+    pushDiscard(first, null);
+    render();
+  }
+
+  // The resolved { sym, place, manner } a card contributes to the discard —
+  // either its own fixed identity, or (for a wild) whichever of its two
+  // options was chosen. Shared by pushDiscard and the play animation, which
+  // both need to know what a card *becomes* without duplicating the logic.
+  function resolveEntry(card, optIdx) {
+    if (card.isWild) {
+      const opt = card.options[optIdx];
+      return { sym: opt.sym, place: opt.place, manner: opt.manner };
+    }
+    return { sym: card.sym, place: card.place, manner: card.manner };
+  }
+
+  function pushDiscard(card, optIdx) {
+    discard.push({ card, ...resolveEntry(card, optIdx) });
+  }
+
+  // The markup for a card as it appears face-up in the human's hand — an
+  // *unresolved* wild still shows "waɪld" and both options, unlike a played
+  // (resolved) wild. Shared by renderHand and the draw-reveal flip face.
+  function handCardFaceMarkup(card) {
+    if (card.isWild) {
+      // the two options sit side by side on one line, at full symbol size,
+      // vertically centred between the "waɪld" header and the card bottom —
+      // the first (top) option on the left, the second (bottom) on the right.
+      // Three flex spacers (1x, 2x, 1x) lay them out as "xAxxBx": the gap
+      // between the two symbols is exactly twice as wide as each edge buffer.
+      const [optTop, optBottom] = card.options;
+      return {
+        wildFace: true,
+        html: `<span class="sym">waɪld</span><span class="wild-opts"><span class="wild-spacer"></span><span class="wild-opt">${optTop.sym}</span><span class="wild-spacer wild-spacer-mid"></span><span class="wild-opt">${optBottom.sym}</span><span class="wild-spacer"></span></span>`
+      };
+    }
+    const cap = showHelp ? `<span class="cap">${PLACE_LABEL[card.place]}<br>${MANNER_LABEL[card.manner]}</span>` : "";
+    return { wildFace: false, html: `<span class="sym">${card.sym}</span>${cap}` };
+  }
+
+  /* ============================================================
+     Play animation
+     A floating clone travels from the played card's current on-screen spot
+     to the active card, growing/flipping along the way for robot players
+     (whose cards are face-down mini-backs) and just moving for the human
+     (whose hand cards are already active-card size and already face-up).
+     Runs entirely via inline styles/timers so it degrades to a no-op — via
+     the zero-size getBoundingClientRect() guard below — in any environment
+     without real layout (e.g. the headless test/simulation harnesses),
+     keeping game-logic tests synchronous and unaffected.
+     ============================================================ */
+  const PLAY_ANIM_MS = 500;
+  const REFLOW_ANIM_MS = 280;
+
+  function zoneContainerForPosition(pos) {
+    if (pos === "top") return el.zoneTop;
+    if (pos === "left") return el.zoneLeft;
+    if (pos === "right") return el.zoneRight;
+    return null;
+  }
+
+  function animatePlayedCard(player, card, entry, onDone) {
+    const destEl = el.activeCard;
+    let sourceEl = null;
+    if (player.isHuman) {
+      sourceEl = el.handRow.querySelector(`[data-id="${card.id}"]`);
+    } else {
+      const zoneContainer = zoneContainerForPosition(player.position);
+      const backs = zoneContainer ? zoneContainer.querySelectorAll(".mini-back") : null;
+      // Always the last rendered mini-back, regardless of which underlying
+      // card index is actually being played — the backs are all identical,
+      // so there's nothing else to distinguish "this one" from "that one".
+      if (backs && backs.length) sourceEl = backs[backs.length - 1];
+    }
+
+    if (!sourceEl || !destEl) { onDone(); return; }
+
+    const sourceRect = sourceEl.getBoundingClientRect();
+    const destRect = destEl.getBoundingClientRect();
+    if (sourceRect.width === 0 || destRect.width === 0) { onDone(); return; }
+
+    sourceEl.style.visibility = "hidden";
+
+    const flying = document.createElement("div");
+    flying.className = "flying-card";
+    flying.style.top = destRect.top + "px";
+    flying.style.left = destRect.left + "px";
+    flying.style.width = destRect.width + "px";
+    flying.style.height = destRect.height + "px";
+
+    const needsFlip = !player.isHuman;
+    // a played wild's reveal face matches the active card it's about to
+    // become: green wild-face background, "waɪld" header, resolved symbol
+    // as the caption — instead of flashing the plain resolved symbol first
+    const isWildEntry = card.isWild;
+    const backClass = "flip-face flip-back" + (isWildEntry ? " wild-face" : "");
+    const backHTML = isWildEntry
+      ? (() => {
+          // a resolved (single-symbol) wild shows its place/manner
+          // description just like a regular card once Show Descriptions is
+          // on — unlike the still-unresolved, two-symbol wild in a hand,
+          // which stays descriptionless
+          const wildDesc = showHelp ? `<span class="wild-active-desc">${PLACE_LABEL[entry.place]}<br>${MANNER_LABEL[entry.manner]}</span>` : "";
+          return `<span class="sym">waɪld</span><span class="cap">${entry.sym}</span>${wildDesc}`;
+        })()
+      : (() => {
+          const cap = showHelp ? `<span class="cap">${PLACE_LABEL[entry.place]}<br>${MANNER_LABEL[entry.manner]}</span>` : "";
+          return `<span class="sym">${entry.sym}</span>${cap}`;
+        })();
+    flying.innerHTML = `
+      <div class="flip-perspective">
+        <div class="flip-inner">
+          <div class="flip-face flip-front"><div class="inner">ipa</div></div>
+          <div class="${backClass}">${backHTML}</div>
+        </div>
+      </div>`;
+
+    // Start the clone transformed to look like it's sitting at the source's
+    // position/size (and, for robots, already un-flipped) with transitions
+    // off, then — after a forced reflow so the browser registers that as
+    // the starting state — turn transitions on and animate to identity.
+    const dx = sourceRect.left - destRect.left;
+    const dy = sourceRect.top - destRect.top;
+    const sx = sourceRect.width / destRect.width;
+    const sy = sourceRect.height / destRect.height;
+    flying.style.transition = "none";
+    flying.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+
+    document.body.appendChild(flying);
+    const flipInner = flying.querySelector(".flip-inner");
+    if (!needsFlip) {
+      flipInner.style.transition = "none";
+      flipInner.style.transform = "rotateY(180deg)";
+    }
+
+    void flying.offsetWidth; // force reflow so the "starting" transform above is registered before transitions resume
+
+    flying.style.transition = "";
+    flying.style.transform = "translate(0, 0) scale(1, 1)";
+    if (needsFlip) {
+      flipInner.style.transition = "";
+      flipInner.style.transform = "rotateY(180deg)";
+    }
+
+    setTimeout(() => {
+      flying.remove();
+      sourceEl.style.visibility = "";
+      onDone();
+    }, PLAY_ANIM_MS);
+  }
+
+  /* ============================================================
+     Draw animation
+     Unlike a play, a drawn card's final resting spot depends on the whole
+     row re-centering around it, which isn't known until it's actually in
+     the hand/hand-count. So the state is applied and rendered first (the
+     new card, and everyone's reflow, land in their true final spots), the
+     new card is hidden, and a floating clone flies to it from the draw
+     pile — shrinking for a robot (its cards are face-down mini-backs) and
+     flipping face-up for the human (whose card is already full size).
+     ============================================================ */
+  function animateDrawnCard(player, card, sourceRect, onDone) {
+    let destEl = null;
+    if (player.isHuman) {
+      destEl = el.handRow.querySelector(`[data-id="${card.id}"]`);
+    } else {
+      const zoneContainer = zoneContainerForPosition(player.position);
+      const backs = zoneContainer ? zoneContainer.querySelectorAll(".mini-back") : null;
+      if (backs && backs.length) destEl = backs[backs.length - 1];
+    }
+
+    if (!destEl || sourceRect.width === 0) { onDone(); return; }
+    const destRect = destEl.getBoundingClientRect();
+    if (destRect.width === 0) { onDone(); return; }
+
+    destEl.style.visibility = "hidden";
+
+    const flying = document.createElement("div");
+    flying.className = "flying-card";
+    flying.style.top = destRect.top + "px";
+    flying.style.left = destRect.left + "px";
+    flying.style.width = destRect.width + "px";
+    flying.style.height = destRect.height + "px";
+
+    // A robot's drawn card stays face-down forever, so its flip-back face
+    // is never actually shown — the human's is, revealing the real card.
+    const needsFlip = player.isHuman;
+    let backClass = "flip-face flip-back";
+    let backHTML = "";
+    if (needsFlip) {
+      const face = handCardFaceMarkup(card);
+      if (face.wildFace) backClass += " wild-face";
+      backHTML = face.html;
+    }
+
+    flying.innerHTML = `
+      <div class="flip-perspective">
+        <div class="flip-inner">
+          <div class="flip-face flip-front"><div class="inner">ipa</div></div>
+          <div class="${backClass}">${backHTML}</div>
+        </div>
+      </div>`;
+
+    const dx = sourceRect.left - destRect.left;
+    const dy = sourceRect.top - destRect.top;
+    const sx = sourceRect.width / destRect.width;
+    const sy = sourceRect.height / destRect.height;
+    flying.style.transition = "none";
+    flying.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+
+    document.body.appendChild(flying);
+    const flipInner = flying.querySelector(".flip-inner");
+    // No "suppress the flip" branch needed here (unlike animatePlayedCard):
+    // flip-inner's default, untouched state already shows the front
+    // (face-down) side, which is exactly what a robot's card should do.
+
+    void flying.offsetWidth; // force reflow so the "starting" transform above is registered before transitions resume
+
+    flying.style.transition = "";
+    flying.style.transform = "translate(0, 0) scale(1, 1)";
+    if (needsFlip) {
+      flipInner.style.transform = "rotateY(180deg)"; // animates via .flip-inner's default transition
+    }
+
+    setTimeout(() => {
+      flying.remove();
+      destEl.style.visibility = "";
+      onDone();
+    }, PLAY_ANIM_MS);
+  }
+
+  // FLIP-technique reflow: capture each remaining card's rect before the
+  // played card is removed, then after the DOM rebuilds around its new
+  // (centered) layout, invert each survivor back to its old spot and
+  // release it into a smooth slide to its real new spot.
+  function reflowElements(elements, oldRects, keyFn) {
+    elements.forEach((elCard, i) => {
+      const old = oldRects[keyFn(elCard, i)];
+      if (!old) return;
+      const newRect = elCard.getBoundingClientRect();
+      const dx = old.left - newRect.left;
+      const dy = old.top - newRect.top;
+      if (!dx && !dy) return;
+      elCard.style.transition = "none";
+      elCard.style.transform = `translate(${dx}px, ${dy}px)`;
+      void elCard.offsetWidth;
+      elCard.style.transition = `transform ${REFLOW_ANIM_MS}ms ease`;
+      elCard.style.transform = "";
+    });
+  }
+
+  function captureHandRects() {
+    const rects = {};
+    el.handRow.querySelectorAll(".hand-card").forEach(elCard => {
+      rects[elCard.dataset.id] = elCard.getBoundingClientRect();
+    });
+    return rects;
+  }
+  function playHandReflow(oldRects) {
+    reflowElements(Array.from(el.handRow.querySelectorAll(".hand-card")), oldRects, elCard => elCard.dataset.id);
+  }
+
+  function captureMiniBackRects(container) {
+    if (!container) return [];
+    return Array.from(container.querySelectorAll(".mini-back")).map(elc => elc.getBoundingClientRect());
+  }
+  function playMiniBackReflow(container, oldRects) {
+    if (!container) return;
+    // Mini-backs carry no identity of their own, but removing the *last*
+    // one (see animatePlayedCard) means every survivor keeps its same
+    // index before and after — so matching by position is exact.
+    reflowElements(Array.from(container.querySelectorAll(".mini-back")), oldRects, (elCard, i) => i);
+  }
+
+  /* ============================================================
+     Turn flow
+     ============================================================ */
+  function playCard(playerIdx, cardId, optIdx) {
+    const player = players[playerIdx];
+    const idx = player.hand.findIndex(c => c.id === cardId);
+    if (idx === -1) return;
+    const card = player.hand[idx];
+    const prevEntry = discard[discard.length - 1];
+    const entry = resolveEntry(card, optIdx);
+
+    isBusy = true;
+    render();
+
+    animatePlayedCard(player, card, entry, () => {
+      const spliceIdx = player.hand.findIndex(c => c.id === cardId);
+      if (spliceIdx !== -1) player.hand.splice(spliceIdx, 1);
+      pushDiscard(card, optIdx);
+
+      const text = card.isWild
+        ? `${player.name} played a wild on ${ipaSpan(prevEntry.sym)} and chose ${ipaSpan(entry.sym)}.`
+        : `${player.name} played ${ipaSpan(entry.sym)} on ${ipaSpan(prevEntry.sym)}.`;
+      if (player.isHuman) {
+        logMessage(text, "info");
+      } else {
+        player.lastAction = text;
+      }
+
+      if (player.hand.length === 0) {
+        endGame(playerIdx);
+        return;
+      }
+
+      const oldHandRects = player.isHuman ? captureHandRects() : null;
+      const zoneContainer = !player.isHuman ? zoneContainerForPosition(player.position) : null;
+      const oldMiniRects = zoneContainer ? captureMiniBackRects(zoneContainer) : null;
+
+      render();
+
+      if (player.isHuman) {
+        playHandReflow(oldHandRects);
+      } else {
+        playMiniBackReflow(zoneContainer, oldMiniRects);
+      }
+
+      scheduleNextTurn();
+    });
+  }
+
+  function performDraw(playerIdx) {
+    const player = players[playerIdx];
+    const card = drawCard();
+    const pileRect = el.drawPile.getBoundingClientRect();
+
+    const oldHandRects = player.isHuman ? captureHandRects() : null;
+    const zoneContainer = !player.isHuman ? zoneContainerForPosition(player.position) : null;
+    const oldMiniRects = zoneContainer ? captureMiniBackRects(zoneContainer) : null;
+
+    player.hand.push(card);
+    if (player.isHuman) {
+      logMessage(`${player.name} drew a card.`, "info");
+    } else {
+      player.lastAction = `${player.name} drew a card.`;
+    }
+
+    isBusy = true;
+    render(); // the new card now exists in the DOM at its true final (centered) spot
+
+    if (player.isHuman) {
+      playHandReflow(oldHandRects);
+    } else {
+      playMiniBackReflow(zoneContainer, oldMiniRects);
+    }
+
+    animateDrawnCard(player, card, pileRect, () => {
+      scheduleNextTurn();
+    });
+  }
+
+  function scheduleNextTurn() {
+    currentTurnPos = (currentTurnPos + 1) % turnOrder.length;
+    // a new round begins each time play wraps back around to the first
+    // player (the human); this function is only ever reached when the game
+    // is still in progress, so a bot going out never bumps the counter
+    if (currentTurnPos === 0) round++;
+    render();
+    const next = currentPlayer();
+    if (gameOver) return;
+    if (!next.isHuman) {
+      isBusy = true;
+      render();
+      const gen = gameGen;
+      setTimeout(() => { if (gen === gameGen) runBotTurn(next.idx); }, 650 + Math.random() * 550);
+    } else {
+      isBusy = false;
+      render();
+    }
+  }
+
+  // Difficulty levels (see INTELLIGENCE_LEVELS):
+  //  - remarkable (🧠🧠🧠): never plays a wild if a non-wild valid card is
+  //    available; picks randomly among whichever set (non-wild valids, or
+  //    all valids if only wilds are playable) is in play. Always plays if
+  //    it validly can.
+  //  - clever (🧠🧠): same wild-avoidance as remarkable, but 5.5% of the
+  //    time, if it has ANY valid play, it draws instead anyway.
+  //  - decent (🧠): picks randomly among ALL valid cards (wilds included on
+  //    equal footing) — the original undiscriminating behaviour — and also
+  //    has that same 5.5% chance to draw instead of playing.
+  const DRAW_INSTEAD_CHANCE = { clever: 0.055, decent: 0.055 }; // remarkable: never
+  function runBotTurn(playerIdx) {
+    if (gameOver) return;
+    const player = players[playerIdx];
+    const activeEntry = discard[discard.length - 1];
+    const validIdxs = player.hand
+      .map((c, i) => i)
+      .filter(i => cardMatches(player.hand[i], activeEntry));
+
+    if (validIdxs.length === 0) {
+      performDraw(playerIdx);
+      return;
+    }
+
+    const intelligence = player.intelligence || "remarkable";
+
+    if (intelligence !== "remarkable" && Math.random() < DRAW_INSTEAD_CHANCE[intelligence]) {
+      performDraw(playerIdx);
+      return;
+    }
+
+    let pickFrom = validIdxs;
+    if (intelligence === "remarkable" || intelligence === "clever") {
+      const nonWildIdxs = validIdxs.filter(i => !player.hand[i].isWild);
+      if (nonWildIdxs.length > 0) pickFrom = nonWildIdxs;
+    }
+
+    const chosenIdx = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+    const card = player.hand[chosenIdx];
+    const optIdx = card.isWild ? Math.floor(Math.random() * 2) : null;
+    playCard(playerIdx, card.id, optIdx);
+  }
+
+  function endGame(idx) {
+    gameOver = true;
+    winnerIdx = idx;
+    isBusy = false;
+    const winner = players[idx];
+    if (winner.isHuman) {
+      wins++;
+      logMessage("You win! 🎉", "win");
+    } else {
+      losses++;
+      logMessage(`${winner.name} wins! Better luck next time.`, "lose");
+    }
+    updateScore();
+    render();
+  }
+
+  function updateScore() {
+    el.score.textContent = `Wins: ${wins} · Losses: ${losses}`;
+  }
+
+  /* ============================================================
+     Human interactions
+     ============================================================ */
+  function onHandCardClick(cardId) {
+    if (!isHumanTurn()) {
+      logMessage(turnGuardMessage(), "info");
+      return;
+    }
+    selectedId = (selectedId === cardId) ? null : cardId;
+    // selecting a (new) card clears any lingering "Invalid play" message
+    if (selectedId != null && el.message.classList.contains("lose")) {
+      logMessage("", "");
+    }
+    render();
+  }
+
+  // Shared by both the click-to-select-then-click-active-card flow and the
+  // drag-a-hand-card-onto-the-active-card flow: given an actual card object
+  // (already known to belong to the human's hand), either opens the wild
+  // choice, plays it, or rejects it with the usual shake + message. Caller
+  // is responsible for the isHumanTurn()/turn-guard check beforehand, since
+  // the two entry points surface that failure differently (a logged message
+  // for a click with nothing selected; a silently-cancelled drag).
+  function attemptPlayCard(card) {
+    const human = humanPlayer();
+    const activeEntry = discard[discard.length - 1];
+
+    if (card.isWild) {
+      showWildChoice(card, "Choose the new active symbol", (optIdx) => {
+        const playedId = card.id;
+        selectedId = null;
+        playCard(human.idx, playedId, optIdx);
+      });
+      return;
+    }
+
+    if (cardMatches(card, activeEntry)) {
+      const playedId = card.id;
+      selectedId = null;
+      playCard(human.idx, playedId, null);
+    } else {
+      const msg = showHelp
+        ? `Invalid play: ${ipaSpan(card.sym)}${descParen(card.place, card.manner)} doesn't share a place or manner with ${ipaSpan(activeEntry.sym)}${descParen(activeEntry.place, activeEntry.manner)}.`
+        : `Invalid play: ${ipaSpan(card.sym)} doesn't match ${ipaSpan(activeEntry.sym)}.`;
+      logMessage(msg, "lose");
+      const cardEl = el.handRow.querySelector(`[data-id="${card.id}"]`);
+      if (cardEl) {
+        cardEl.classList.remove("shake"); void cardEl.offsetWidth;
+        cardEl.classList.add("shake");
+      }
+      selectedId = null;
+      render();
+    }
+  }
+
+  function onActiveCardClick() {
+    if (!isHumanTurn()) {
+      logMessage(turnGuardMessage(), "info");
+      return;
+    }
+    if (selectedId == null) {
+      logMessage("Select a card from your hand first.", "info");
+      return;
+    }
+    const human = humanPlayer();
+    const card = human.hand.find(c => c.id === selectedId);
+    if (!card) { selectedId = null; render(); return; }
+    attemptPlayCard(card);
+  }
+
+  function onDrawPileClick() {
+    if (!isHumanTurn()) {
+      logMessage(turnGuardMessage(), "info");
+      return;
+    }
+    const human = humanPlayer();
+    selectedId = null;
+    performDraw(human.idx);
+  }
+
+  /* ============================================================
+     Wild-card choice (inline panel below the deck, not a blocking
+     overlay — the player's hand and the descriptions toggle stay
+     visible and usable while a choice is pending)
+     ============================================================ */
+  function showWildChoice(card, title, callback) {
+    wildPending = true;
+    el.wildChoiceTitle.textContent = title;
+    el.wildOptions.innerHTML = "";
+    card.options.forEach((opt, i) => {
+      const btn = document.createElement("button");
+      btn.className = "card-shell card-face wild-choice-option";
+      const capHtml = showHelp ? `<span class="cap">${PLACE_LABEL[opt.place]}<br>${MANNER_LABEL[opt.manner]}</span>` : "";
+      btn.innerHTML = `<span class="sym">${opt.sym}</span>${capHtml}`;
+      btn.addEventListener("click", () => {
+        wildPending = false;
+        el.wildChoice.hidden = true;
+        callback(i);
+      });
+      el.wildOptions.appendChild(btn);
+    });
+    el.wildChoice.hidden = false;
+    render();
+  }
+
+  // Backs out of playing a wild card without choosing either option — the
+  // card was never actually removed from the hand or discarded (that only
+  // happens once an option is picked, via the callback above), so this is
+  // just hiding the panel and clearing wildPending; no other undo exists
+  // elsewhere, this is specific to the wild-choice step only.
+  function cancelWildChoice() {
+    if (!wildPending) return;
+    wildPending = false;
+    el.wildChoice.hidden = true;
+    render();
+  }
+  el.wildCancelBtn.addEventListener("click", cancelWildChoice);
+
+  /* ============================================================
+     Rendering
+     ============================================================ */
+  function makeMiniBacks(count) {
+    const wrap = document.createElement("div");
+    wrap.className = "opponent-cards";
+    // Read by the mobile layout's count badge (an ::after on this element,
+    // shown once the individual mini-backs collapse to a single stacked
+    // card) — harmless data attribute at desktop width, where it's unused.
+    wrap.dataset.count = count;
+    const shown = Math.min(count, 24);
+    for (let i = 0; i < shown; i++) {
+      const c = document.createElement("div");
+      c.className = "card-shell card-back-shell mini-back";
+      c.innerHTML = `<div class="inner">ipa</div>`;
+      wrap.appendChild(c);
+    }
+    return wrap;
+  }
+
+  function renderOpponentZone(container, player) {
+    container.innerHTML = "";
+    if (!player) return;
+    const zone = document.createElement("div");
+    // highlight whoever's turn it is while playing; once the game ends,
+    // keep the highlight on the winner instead
+    const highlighted = gameOver ? winnerIdx === player.idx : currentPlayer() === player;
+    zone.className = "opponent-zone player-region region-" + player.color + (highlighted ? " active-turn" : "");
+    const badge = document.createElement("div");
+    badge.className = "bot-badge";
+    badge.textContent = "🤖";
+    zone.appendChild(badge);
+
+    // thinking-level badge, top right — clicking opens a small picker
+    // covering this bot's own area, same restriction as other buttons: only
+    // while it's actually the human's turn
+    const intelLevel = player.intelligence || "remarkable";
+    const brain = document.createElement("button");
+    brain.type = "button";
+    brain.className = "brain-badge tooltip";
+    brain.textContent = INTELLIGENCE_BRAINS[intelLevel];
+    brain.setAttribute("aria-label", `Change ${player.name}'s thinking level`);
+    brain.setAttribute("data-tooltip", `A ${INTELLIGENCE_LABEL[intelLevel]} opponent! Click to change their thinking.`);
+    brain.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!isHumanTurn()) return;
+      openIntelPickerIdx = (openIntelPickerIdx === player.idx) ? null : player.idx;
+      render();
+    });
+    zone.appendChild(brain);
+
+    const name = document.createElement("div");
+    name.className = "opponent-name";
+    name.textContent = player.name;
+    zone.appendChild(name);
+    zone.appendChild(makeMiniBacks(player.hand.length));
+
+    if (openIntelPickerIdx === player.idx) {
+      const picker = document.createElement("div");
+      picker.className = "intel-picker";
+      INTELLIGENCE_LEVELS.forEach(level => {
+        const optBtn = document.createElement("button");
+        optBtn.type = "button";
+        optBtn.className = "intel-picker-option" + (level === intelLevel ? " current" : "");
+        optBtn.innerHTML = `<span class="intel-brain">${INTELLIGENCE_BRAINS[level]}</span><span class="intel-label">${INTELLIGENCE_LABEL[level]}</span>`;
+        optBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (!isHumanTurn()) return;
+          player.intelligence = level;
+          openIntelPickerIdx = null;
+          render();
+        });
+        picker.appendChild(optBtn);
+      });
+      zone.appendChild(picker);
+    }
+
+    // the action caption lives outside the coloured region, in its own
+    // fixed-size slot, so it doesn't affect (or shift with) the region's size
+    const action = document.createElement("div");
+    action.className = "opponent-action";
+    action.innerHTML = player.lastAction || "";
+
+    container.appendChild(zone);
+    container.appendChild(action);
+  }
+
+  function renderZones() {
+    renderOpponentZone(el.zoneTop, players.find(p => p.position === "top"));
+    renderOpponentZone(el.zoneLeft, players.find(p => p.position === "left"));
+    renderOpponentZone(el.zoneRight, players.find(p => p.position === "right"));
+  }
+
+  function renderCenter() {
+    el.deckCount.textContent = deck.length;
+
+    const canDraw = isHumanTurn();
+    el.drawPile.classList.toggle("turn-off", !canDraw);
+
+    const entry = discard[discard.length - 1];
+    if (entry) {
+      // a played wild keeps its green wild-face look and "waɪld" header on
+      // the active card too, with the resolved symbol shown as the caption
+      const isWildEntry = !!(entry.card && entry.card.isWild);
+      el.activeCard.classList.toggle("wild-face", isWildEntry);
+      if (isWildEntry) {
+        const wildDesc = showHelp ? `<span class="wild-active-desc">${PLACE_LABEL[entry.place]}<br>${MANNER_LABEL[entry.manner]}</span>` : "";
+        el.activeCard.innerHTML = `<span class="sym">waɪld</span><span class="cap">${entry.sym}</span>${wildDesc}`;
+      } else {
+        const cap = showHelp ? `<span class="cap">${PLACE_LABEL[entry.place]}<br>${MANNER_LABEL[entry.manner]}</span>` : "";
+        el.activeCard.innerHTML = `<span class="sym">${entry.sym}</span>${cap}`;
+      }
+      el.activeCard.setAttribute("data-tooltip", selectedId != null
+        ? "Click here to play the selected card from your hand."
+        : `The active symbol is [${entry.sym}]. Drag a card here to play it.`);
+    } else {
+      el.activeCard.classList.remove("wild-face");
+      el.activeCard.innerHTML = `<span class="sym">–</span>`;
+      el.activeCard.setAttribute("data-tooltip", "");
+    }
+  }
+
+  function renderHand() {
+    const human = humanPlayer();
+    el.handRow.innerHTML = "";
+    if (!human) {
+      el.humanRegion.classList.remove("active-turn");
+      el.handInfo.classList.remove("filled");
+      el.handInfo.textContent = "Click “New Game” above to start playing.";
+      return;
+    }
+    const humanHighlighted = gameOver ? winnerIdx === human.idx : currentPlayer() === human;
+    el.humanRegion.classList.toggle("active-turn", humanHighlighted);
+    const turnOn = isHumanTurn();
+    human.hand.forEach(card => {
+      const shell = document.createElement("div");
+      const face = handCardFaceMarkup(card);
+      shell.className = "card-shell card-face hand-card" + (face.wildFace ? " wild-face" : "") + (card.id === selectedId ? " selected" : "") + (turnOn ? "" : " turn-off");
+      shell.dataset.id = card.id;
+      shell.innerHTML = face.html;
+      shell.addEventListener("click", () => onHandCardClick(card.id));
+      // Drag-to-play: same underlying attemptPlayCard() as clicking the card
+      // then the active card, just reached via a drag gesture instead. Left
+      // draggable at all times (like every other control, no visual disabled
+      // state) — dragstart itself is what silently refuses an out-of-turn
+      // attempt, by never letting the drag start in the first place.
+      shell.draggable = true;
+      shell.addEventListener("dragstart", (e) => {
+        if (!isHumanTurn()) { e.preventDefault(); return; }
+        draggedCardId = card.id;
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          if (typeof e.dataTransfer.setData === "function") {
+            try { e.dataTransfer.setData("text/plain", String(card.id)); } catch (err) { /* some browsers require a MIME type they support; safe to ignore since draggedCardId is the real source of truth */ }
+          }
+        }
+        shell.classList.add("dragging");
+      });
+      shell.addEventListener("dragend", () => {
+        shell.classList.remove("dragging");
+        draggedCardId = null;
+        el.activeCard.classList.remove("drag-over");
+      });
+      el.handRow.appendChild(shell);
+    });
+
+    if (selectedId != null) {
+      const card = human.hand.find(c => c.id === selectedId);
+      if (card) {
+        const desc = card.isWild
+          ? `Select the active card above to play your selected wild card, then choose ${ipaSpan(card.options[0].sym)} or ${ipaSpan(card.options[1].sym)}.`
+          : `Select the active card above to play your selected card.`;
+        el.handInfo.innerHTML = desc;
+        el.handInfo.classList.add("filled");
+        return;
+      }
+    }
+    el.handInfo.classList.remove("filled");
+    el.handInfo.innerHTML = gameOver
+      ? "Click the New Game button above to start a new game."
+      // The drag-to-play clause is wrapped so it can be hidden on mobile
+      // (see .drag-hint in the mobile media query) — native HTML5 drag-
+      // and-drop doesn't work on touch devices, so telling a phone/tablet
+      // player to drag would just be wrong instructions there.
+      : `You must draw or play. To draw, click the draw pile above. To play, <span class="drag-hint">drag a card from your hand onto the active card, or </span>click it to select it and then click the active card to play it.`;
+  }
+
+  function renderStatus() {
+    el.roundInfo.textContent = `Round: ${round}`;
+    if (!gameStarted) {
+      el.turnInfo.textContent = "Click “New Game” to start playing";
+      el.turnInfo.style.color = "";
+      return;
+    }
+    if (gameOver) {
+      el.turnInfo.textContent = "Game over";
+      el.turnInfo.style.color = "";
+      return;
+    }
+    const p = currentPlayer();
+    el.turnInfo.textContent = p.isHuman ? "Your turn" : `${p.name}'s turn…`;
+    el.turnInfo.style.color = REGION_COLOR_HEX[p.color] || "";
+  }
+
+  function render() {
+    // the thinking-level picker can only ever be opened during the human's
+    // own turn, so if that's no longer true (a bot's turn started, etc.)
+    // make sure it isn't left showing
+    if (openIntelPickerIdx != null && !isHumanTurn()) openIntelPickerIdx = null;
+    renderStatus();
+    renderZones();
+    renderCenter();
+    renderHand();
+    // "New Game" stays understated during play and lights up when there's no
+    // game in progress (either it hasn't started yet, or it just ended)
+    el.newGameBtn.classList.toggle("secondary", gameStarted && !gameOver);
+  }
+
+  /* ============================================================
+     Wiring
+     ============================================================ */
+  el.drawPile.addEventListener("click", onDrawPileClick);
+  el.activeCard.addEventListener("click", onActiveCardClick);
+
+  // Drag-to-play drop target. dragover must call preventDefault() for the
+  // element to accept a drop at all (the platform default is to refuse it).
+  el.activeCard.addEventListener("dragover", (e) => {
+    if (draggedCardId == null || !isHumanTurn()) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    el.activeCard.classList.add("drag-over");
+  });
+  el.activeCard.addEventListener("dragleave", () => {
+    el.activeCard.classList.remove("drag-over");
+  });
+  el.activeCard.addEventListener("drop", (e) => {
+    e.preventDefault();
+    el.activeCard.classList.remove("drag-over");
+    const cardId = draggedCardId;
+    draggedCardId = null;
+    if (cardId == null || !isHumanTurn()) return;
+    const human = humanPlayer();
+    const card = human.hand.find(c => c.id === cardId);
+    if (!card) return;
+    selectedId = null;
+    attemptPlayCard(card);
+  });
+
+  // Fills in each "N computer players" button with the actual names that
+  // will be used if it's chosen — reusing the current/just-ended game's bots
+  // (in full) when the count matches, otherwise a fresh random set. If the
+  // game is still in progress, choosing that same count is a "(restart)";
+  // if it already ended, it's a "(rematch)". Every name shown anywhere in
+  // the overlay is unique across ALL three options, not just within each
+  // one: the reused set (if any) is reserved so it can't also turn up in
+  // another option's random draw, and the random draws for the remaining
+  // options are pulled from one shared shuffled pool, each taking a
+  // disjoint slice — so nobody is ever listed twice. Computed once per
+  // opening and reused verbatim on click so the preview always matches
+  // what actually happens.
+  function renderNewGameOverlay() {
+    const reuse = gameStarted && prevBotNames && prevBotNames.length === prevNumBots;
+    const reserved = reuse ? prevBotNames : [];
+    const pool = shuffle(BOT_NAMES.filter(nm => !reserved.includes(nm)));
+    let poolIdx = 0;
+    [1, 2, 3].forEach(n => {
+      let names;
+      if (reuse && n === prevNumBots) {
+        names = reserved.slice();
+        // read each reused bot's CURRENT thinking level straight off the
+        // still-live `players` array (it may well have been changed mid-game
+        // since this game started), so a restart/rematch preserves it
+        pendingPreviewIntelligence[n] = names.map(nm => {
+          const p = players.find(pl => !pl.isHuman && pl.name === nm);
+          return (p && p.intelligence) || "remarkable";
+        });
+      } else {
+        names = pool.slice(poolIdx, poolIdx + n);
+        poolIdx += n;
+        pendingPreviewIntelligence[n] = null;
+      }
+      pendingPreviewNames[n] = names;
+      const btn = el.numBotsOptions.querySelector(`.numbots-btn[data-n="${n}"]`);
+      const namesEl = btn.querySelector(".numbots-names");
+      const isReuse = reuse && n === prevNumBots;
+      const tagLabel = isReuse ? (gameOver ? "rematch" : "restart") : "";
+      const tagHtml = tagLabel ? ` <span class="numbots-tag">(${tagLabel})</span>` : "";
+      namesEl.innerHTML = "you + " + names.join(" · ") + tagHtml;
+    });
+  }
+
+  function toggleNewGameOverlay(show) {
+    const open = show !== undefined ? show : el.newGameOverlay.hidden;
+    if (open) renderNewGameOverlay();
+    el.newGameOverlay.hidden = !open;
+  }
+  el.newGameBtn.addEventListener("click", () => { if (metaButtonsEnabled()) toggleNewGameOverlay(true); });
+  el.newGameOverlay.addEventListener("click", (e) => { if (e.target === el.newGameOverlay) toggleNewGameOverlay(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !el.newGameOverlay.hidden) toggleNewGameOverlay(false); });
+  el.numBotsOptions.addEventListener("click", (e) => {
+    if (!metaButtonsEnabled()) return;
+    const btn = e.target.closest(".numbots-btn");
+    if (!btn) return;
+    const n = parseInt(btn.dataset.n, 10);
+    toggleNewGameOverlay(false);
+    startGame(n, pendingPreviewNames[n] || null, pendingPreviewIntelligence[n] || null);
+  });
+
+  // Clicking anywhere else on the page deselects the currently-selected hand
+  // card. Hand cards and the active card manage selection themselves (select/
+  // toggle, or attempt a play), so this only needs to catch everything else —
+  // it runs after their own click handlers since it's registered on document.
+  document.addEventListener("click", (e) => {
+    if (selectedId == null) return;
+    if (e.target.closest && (e.target.closest(".hand-card") || e.target.closest("#activeCard"))) return;
+    selectedId = null;
+    render();
+  });
+
+  // Clicking anywhere outside an open thinking-level picker (and outside its
+  // own brain-badge, which toggles it) closes it without changing anything.
+  document.addEventListener("click", (e) => {
+    if (openIntelPickerIdx == null) return;
+    if (e.target.closest && (e.target.closest(".intel-picker") || e.target.closest(".brain-badge"))) return;
+    openIntelPickerIdx = null;
+    render();
+  });
+
+  function updateHelpToggleLabel() {
+    el.helpToggleLabel.textContent = showHelp ? "Hide descriptions" : "Show descriptions";
+    el.helpToggle.setAttribute("data-tooltip", showHelp
+      ? "Click here to hide the phonetic descriptions on each card."
+      : "Click here to show the phonetic descriptions on each card.");
+  }
+  el.helpToggle.addEventListener("click", () => {
+    if (!metaButtonsEnabled()) return;
+    showHelp = !showHelp;
+    updateHelpToggleLabel();
+    render();
+  });
+  updateHelpToggleLabel();
+
+  function toggleAbout(show) {
+    const open = show !== undefined ? show : el.aboutOverlay.hidden;
+    el.aboutOverlay.hidden = !open;
+    el.aboutBtn.classList.toggle("active", open);
+  }
+  el.aboutBtn.addEventListener("click", () => { if (metaButtonsEnabled()) toggleAbout(); });
+  el.aboutOverlay.addEventListener("click", (e) => { if (e.target === el.aboutOverlay) toggleAbout(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !el.aboutOverlay.hidden) toggleAbout(false); });
+
+  updateScore();
+  render(); // idle state — nothing is dealt until "New Game" is clicked
+})();
+</script>
+</body>
+</html>
