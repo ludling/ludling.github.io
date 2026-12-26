@@ -1,0 +1,727 @@
+/* ---------------------------------------------------------
+   Nathan Sanders — homepage
+   Modern refresh. Background blue preserved from original
+   design: #002255.
+--------------------------------------------------------- */
+
+:root {
+  --navy: #002255;
+  --navy-deep: #001737;
+  --navy-mid: #0a3a80;
+  --accent: #4fb3f0;
+  --accent-strong: #1c8fd6;
+  --card-bg: #ffffff;
+  --card-bg-alt: #f3f7fc;
+  --text: #182234;
+  --muted: #5c6b84;
+  --border: #e4e9f1;
+  --radius: 14px;
+  --shadow: 0 12px 28px rgba(0, 12, 40, 0.28);
+  --shadow-sm: 0 2px 10px rgba(0, 12, 40, 0.12);
+  --nav-height: 64px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background: var(--navy);
+  background-image:
+    radial-gradient(1100px 500px at 15% -10%, var(--navy-mid) 0%, transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, #013a78 0%, transparent 55%);
+  background-repeat: no-repeat;
+  color: var(--text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+a {
+  color: var(--accent-strong);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+a:hover,
+a:focus-visible {
+  border-bottom-color: currentColor;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+tt {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.92em;
+}
+
+/* ---------------- Header ---------------- */
+
+.site-header {
+  padding: 56px 0 40px;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.header-text h1 {
+  font-family: "Lora", Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(2.1rem, 5vw, 2.9rem);
+  color: #ffffff;
+  margin: 0 0 8px;
+  letter-spacing: -0.01em;
+}
+
+.header-text .subtitle {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.header-text .subtitle a {
+  color: var(--accent);
+}
+
+.header-text .subtitle a:hover {
+  color: #ffffff;
+}
+
+.header-logo {
+  flex-shrink: 0;
+<!--  background: #ffffff;-->
+  border-radius: 12px;
+  padding: 12px 16px;
+<!--  box-shadow: var(--shadow-sm);-->
+  border-bottom: none;
+}
+
+.header-logo img {
+  width: 200px;
+}
+
+/* ---------------- Layout ---------------- */
+
+.layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 28px;
+  align-items: start;
+  padding-bottom: 80px;
+}
+
+.sidebar {
+  position: sticky;
+  top: calc(var(--nav-height) + 20px);
+}
+
+.headshot {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+
+.content {
+  min-width: 0;
+}
+
+/* ---------------- Section tabs (top nav bar) ---------------- */
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  background: rgba(0, 15, 38, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 24px rgba(0, 8, 24, 0.35);
+}
+
+.tabs-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 24px;
+}
+
+.tab-btn {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-family: "Inter", sans-serif;
+  font-weight: 600;
+  font-size: 0.86rem;
+  letter-spacing: 0.01em;
+  padding: 10px 16px;
+  border-radius: 10px;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.tab-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.tab-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.tab-btn.active {
+  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(79, 179, 240, 0.4);
+}
+
+.tab-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+/* External link "opens in a new tab" icon */
+
+.external-icon {
+  display: inline-block;
+  margin-left: 0.3em;
+  vertical-align: -0.05em;
+  color: var(--muted);
+}
+
+a:hover .external-icon,
+a:focus-visible .external-icon {
+  color: currentColor;
+}
+
+.social-links a .external-icon {
+  margin-left: auto;
+}
+
+/* Simple link/bullet list (used in Projects panel and subpages) */
+
+.link-list,
+.bullet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.link-list li,
+.bullet-list li {
+  position: relative;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+.link-list li::before,
+.bullet-list li::before {
+  content: "\203A";
+  position: absolute;
+  left: 0;
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+
+/* ---------------- Cards / accordions ---------------- */
+
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+
+.panel-title {
+  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+  color: #ffffff;
+  font-family: "Lora", Georgia, serif;
+  font-weight: 600;
+  font-size: 1.08rem;
+  letter-spacing: 0.01em;
+  padding: 14px 22px;
+}
+
+details > summary,
+.card > h2 {
+  font-family: "Lora", Georgia, serif;
+}
+
+details {
+  border-top: 1px solid var(--border);
+}
+
+details:first-of-type {
+  border-top: none;
+}
+
+.card > details:first-child {
+  border-top: none;
+}
+
+summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 18px 22px;
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid transparent;
+  transition: background-color 0.15s ease;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::after {
+  content: "+";
+  flex-shrink: 0;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--accent-strong);
+  font-weight: 400;
+}
+
+details[open] > summary::after {
+  content: "\2212";
+}
+
+details[open] > summary {
+  border-bottom-color: var(--border);
+}
+
+summary:hover {
+  background-color: var(--card-bg-alt);
+}
+
+.card-body {
+  padding: 18px 22px 22px;
+}
+
+.card-body p {
+  margin: 0 0 14px;
+  color: var(--text);
+}
+
+.card-body p:last-child {
+  margin-bottom: 0;
+}
+
+.card-body h3 {
+  font-family: "Lora", Georgia, serif;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+  margin: 24px 0 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.card-body h3:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.card-body .notice {
+  background: #fdecec;
+  border: 1px solid #f3b9b9;
+  border-radius: 10px;
+  padding: 12px 16px;
+  color: #7a1f1f;
+  font-size: 0.9rem;
+}
+
+.card-body .notice a {
+  color: #b23b3b;
+}
+
+.tag-updated {
+  display: inline-block;
+  background: #e0453e;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+/* Contact info (panel) */
+
+.info-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.info-row {
+  display: flex;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.info-row dt {
+  flex: 0 0 110px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding-top: 2px;
+}
+
+.info-row dd {
+  margin: 0;
+  flex: 1;
+  line-height: 1.5;
+}
+
+.social-card {
+  margin-bottom: 0;
+}
+
+.social-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.social-links a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--card-bg-alt);
+  color: var(--text);
+  border-bottom: none;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.social-links a:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.social-links img {
+  width: 1.05em;
+  height: 1.05em;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* Publications panel (nested year accordions) */
+
+.pub-panel details {
+  border-top: 1px solid var(--border);
+}
+
+.pub-panel > details:first-child {
+  border-top: none;
+}
+
+.pub-panel summary {
+  font-size: 0.98rem;
+  padding: 14px 22px;
+}
+
+.pub-panel .card-body {
+  padding: 4px 22px 18px 34px;
+}
+
+/* Media rows (podcast / book thumbnails) */
+
+.media-row {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  margin: 18px 0;
+  flex-wrap: wrap;
+}
+
+.media-row img {
+  width: 110px;
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.media-row > div {
+  flex: 1;
+  min-width: 220px;
+}
+
+.media-row p {
+  margin-bottom: 10px;
+}
+
+/* ---------------- Subpages (teri.html, tv.html, ling-majors.html) ---------------- */
+
+.subpage {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 56px 24px 80px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-bottom: none;
+  margin-bottom: 24px;
+}
+
+.back-link:hover {
+  color: #ffffff;
+}
+
+.back-link-bottom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-strong);
+  font-weight: 600;
+  border-bottom: none;
+}
+
+.back-link-bottom:hover {
+  color: var(--accent);
+}
+
+.subpage-img {
+  display: block;
+  max-width: 260px;
+  width: 55%;
+  margin: 20px auto;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.tv-columns {
+  display: flex;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.tv-columns ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-width: 220px;
+}
+
+.tv-columns li {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.92rem;
+}
+
+.tv-columns li:last-child {
+  border-bottom: none;
+}
+
+/* ---------------- Responsive ---------------- */
+
+@media (max-width: 860px) {
+  /* Reorder the page into a single stacked column: tab nav stays first,
+     then name/title, then headshot, then the tab content, then the
+     university logo last. This requires pulling header-text/header-logo
+     and sidebar/content out of their normal wrapper boxes (site-header,
+     header-inner, layout) so they can all be reordered as siblings
+     alongside the tab nav via flex "order". display: contents removes a
+     wrapper's own box but keeps its children in the layout, so this only
+     changes stacking order on narrow screens -- desktop is untouched. */
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .site-header,
+  .header-inner,
+  .layout {
+    display: contents;
+  }
+
+  .tabs {
+    order: 1;
+  }
+
+  .header-text {
+    order: 2;
+    padding: 24px 24px 0;
+    text-align: center;
+  }
+
+  .header-text h1 {
+    font-size: 1.6rem;
+  }
+
+  .header-text .subtitle {
+    font-size: 0.92rem;
+  }
+
+  .sidebar {
+    order: 3;
+    position: static;
+    padding: 0 24px;
+  }
+
+  .headshot {
+    max-width: 110px;
+    margin: 20px auto;
+  }
+
+  .content {
+    order: 4;
+    padding: 24px 24px 0;
+  }
+
+  .header-logo {
+    order: 5;
+    align-self: center;
+    margin: 24px 0 60px;
+  }
+
+  .header-logo img {
+    width: 100px;
+  }
+
+  .pub-panel .card-body {
+    padding-left: 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  .header-text {
+    padding-top: 20px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .header-text h1 {
+    font-size: 1.35rem;
+  }
+
+  .sidebar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .content {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .wrap {
+    padding: 0 16px;
+  }
+
+  .subpage {
+    padding: 40px 16px 56px;
+  }
+
+  .social-links {
+    grid-template-columns: 1fr;
+  }
+
+  summary {
+    padding: 15px 16px;
+    font-size: 0.98rem;
+  }
+
+  .card-body {
+    padding: 14px 16px 18px;
+  }
+
+  .panel-title {
+    padding: 12px 16px;
+    font-size: 1rem;
+  }
+
+  .pub-panel .card-body {
+    padding-left: 16px;
+  }
+
+  .media-row {
+    flex-direction: column;
+  }
+
+  .tabs-inner {
+    padding: 8px 12px;
+    gap: 4px;
+    justify-content: flex-start;
+  }
+
+  .tab-btn {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+  }
+
+  .tab-icon {
+    font-size: 0.9rem;
+  }
+}
