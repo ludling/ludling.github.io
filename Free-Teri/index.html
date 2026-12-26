@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Teri</title>
+<style>
+  :root {
+    --bg: #1e2230;
+    --panel: #272c3f;
+    --accent: #5ac8fa;
+    --good: #4caf50;
+    --bad: #e05c5c;
+    --text: #eef0f6;
+    --muted: #9aa0b4;
+  }
+  * { box-sizing: border-box; }
+  /* Always reserve the vertical scrollbar's track, even on pages short
+     enough not to need one yet. Without this, opening the answer panel
+     (which adds height below the cage) can cross the viewport's scroll
+     threshold and make the browser's scrollbar appear for the first
+     time — which narrows the available width and, since body centers
+     .wrap horizontally, visibly shifts the whole page a few pixels to
+     the left. Reserving the gutter up front keeps the centered width
+     constant whether or not a scrollbar is actually showing.
+     scrollbar-gutter is the modern way to do this; overflow-y: scroll is
+     the fallback for browsers that don't support it yet. */
+  html { overflow-y: scroll; scrollbar-gutter: stable; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 60px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: 0.5px; }
+
+  .title-row { display: flex; align-items: center; gap: 8px; }
+  .about-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #3a4058;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .about-btn:hover { border-color: var(--accent); color: var(--text); }
+  .about-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0b1b22;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 12, 20, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 10;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay-card {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .overlay-card h2 { margin: 0 0 12px; font-size: 18px; }
+  .overlay-card p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--text); }
+  .overlay-card ul { margin: 0 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--text); }
+  .overlay-card code {
+    background: #1c2130;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+
+  .deck-controls { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+  #deckSelect {
+    background: var(--panel);
+    border: 1px solid #3a4058;
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    max-width: 220px;
+  }
+  #deckSelect:hover { border-color: var(--accent); }
+
+  .panel {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .cage-stage {
+    display: flex;
+    justify-content: center;
+    padding: 4px 0 8px;
+  }
+  #cageSvg {
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .cage-bg { fill: #1c2030; }
+  .cage-frame { fill: none; stroke: #4b5570; stroke-width: 10; }
+
+  .bar {
+    stroke: #232838;
+    stroke-width: 2;
+    transition: transform 0.85s cubic-bezier(0.45,0,0.2,1), opacity 0.7s ease 0.15s;
+    transform-box: fill-box;
+  }
+  /* Gradients run light-to-dark across the bar's short axis so each bar
+     reads as a lit cylindrical rod rather than a flat rectangle. */
+  .bar.vertical { fill: url(#barGradV); }
+  .bar.horizontal { fill: url(#barGradH); }
+  /* Anchor at the end FAR from the lock, so the bar visibly shrinks away
+     from the lock (the end nearest the lock recedes first) rather than
+     collapsing into it. Vertical bars are locked at the top (y=60), so
+     they retract toward the bottom; horizontal bars are locked at the
+     right (x=420), so they retract toward the left. */
+  .bar.vertical { transform-origin: 50% 100%; }
+  .bar.horizontal { transform-origin: 0% 50%; }
+  .bar.vertical.retracted { transform: scaleY(0); opacity: 0; }
+  .bar.horizontal.retracted { transform: scaleX(0); opacity: 0; }
+
+  .lock { cursor: pointer; }
+  .lock .lock-hit { fill: transparent; }
+  .lock .lock-circle {
+    fill: #141824;
+    stroke: var(--bad);
+    stroke-width: 2.5;
+    filter: drop-shadow(0 0 3px rgba(224,92,92,0.6));
+    transition: transform 0.2s ease, opacity 0.4s ease, fill 0.4s ease, stroke 0.4s ease, filter 0.4s ease;
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+  .lock .lock-glyph {
+    fill: none;
+    stroke: #f2c14e;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .lock .lock-glyph .lock-body { fill: #f2c14e; stroke: none; }
+  .lock .lock-glyph .lock-keyhole { fill: #141824; stroke: none; }
+  .lock .lock-glyph {
+    transition: transform 0.35s ease, opacity 0.35s ease;
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+  .lock:hover .lock-circle, .lock:focus-visible .lock-circle,
+  .lock:hover .lock-glyph, .lock:focus-visible .lock-glyph { transform: scale(1.12); }
+  .lock:focus-visible .lock-circle { stroke: var(--text); }
+  /* "solved" = correctly answered during play; "pending" = not yet built
+     during the intro cage-assembly sequence. Visually identical (a green,
+     glyph-less marker) since a pending lock is really just showing where a
+     solved-looking empty socket will eventually become a real lock. */
+  .lock.solved, .lock.pending { pointer-events: none; }
+  .lock.solved .lock-circle, .lock.pending .lock-circle {
+    fill: #1c2130;
+    opacity: 0.75;
+    stroke: var(--good);
+    filter: drop-shadow(0 0 3px rgba(76,175,80,0.6));
+  }
+  .lock.solved .lock-glyph, .lock.pending .lock-glyph { transform: scale(0); opacity: 0; }
+  /* While the intro is assembling the cage, every lock is inert — even
+     ones whose bar has already arrived and turned red — until the whole
+     sequence finishes. */
+  #locks.caging .lock { pointer-events: none; }
+  @keyframes lockGlowPulse {
+    0%, 100% { filter: drop-shadow(0 0 3px rgba(224,92,92,0.6)); }
+    50% { filter: drop-shadow(0 0 12px rgba(224,92,92,1)); }
+  }
+  .lock.glow-pulse .lock-circle { animation: lockGlowPulse 0.5s ease-in-out 2; }
+
+  .character { transform-box: fill-box; transform-origin: 50% 50%; }
+  .teri-eye {
+    transition: transform 0.09s ease-in-out;
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+  .teri-eye.blink { transform: scaleY(0.08); }
+  /* A single mouth path that bends between shapes rather than crossfading
+     two separate ones — the CSS "d" property is animatable in modern
+     browsers as long as both path values share the same command
+     structure, so this smoothly drags the two curve control points from
+     the smile shape to the frown shape (and back), like a real morph.
+     Smiling is the default (cage empty / Teri free); the "caged" class is
+     added the instant the first lock clicks shut, and removed again when
+     Teri finally escapes. */
+  .teri-mouth { transition: d 0.35s ease; }
+  .character.caged .teri-mouth {
+    d: path("M64.11,137.22C53.85,134.99,43.75,141.49,41.52,151.75");
+  }
+  .character.idle { animation: idleWiggle 3.2s ease-in-out infinite; }
+  @keyframes idleWiggle {
+    0%, 100% { transform: translate(240px, 240px) rotate(-2deg); }
+    50% { transform: translate(240px, 240px) rotate(2deg); }
+  }
+  /* Escape sequence: a quick single up/down bounce in place (0%-30%),
+     then a roll out to the left, clear of the cage entirely, coming to
+     rest out in the page's margin (translate x = -130) so Teri isn't
+     partially covered by the cage's edge. That relies on there being
+     real page margin outside the cage to roll into, which desktop
+     normally has plenty of — the narrow/touch media query further down
+     dials this back to a much shorter roll for mobile, where there's
+     little to no margin outside the cage and rolling this far would push
+     Teri off-screen and out of click range. Rotation ends on an exact
+     multiple of 360deg so Teri is upright again once it lands. */
+  .character.escaping {
+    animation: teriEscape 1.9s cubic-bezier(0.45,0,0.2,1) forwards;
+  }
+  @keyframes teriEscape {
+    0%   { transform: translate(240px, 240px) rotate(0deg) scale(1, 1); }
+    10%  { transform: translate(240px, 206px) rotate(0deg) scale(1.05, 0.92); }
+    20%  { transform: translate(240px, 244px) rotate(0deg) scale(0.93, 1.08); }
+    30%  { transform: translate(240px, 240px) rotate(0deg) scale(1, 1); }
+    100% { transform: translate(-130px, 246px) rotate(-720deg) scale(0.68, 0.68); }
+  }
+  /* Once the escape animation finishes, "landed" takes over as a plain
+     (non-animated) resting pose matching that final frame exactly, so
+     handing off from the animation to this class causes no visual jump.
+     Being a static value rather than a keyframe animation, toggling other
+     classes around it can't accidentally "restart" it. Teri is clickable
+     while resting here. */
+  .character.landed {
+    transform: translate(-130px, 246px) rotate(-720deg) scale(0.68, 0.68);
+    cursor: pointer;
+  }
+  .character.landed:hover { filter: brightness(1.12); }
+  /* Teri is given tabindex for keyboard access, but the browser's default
+     focus rectangle looks like an accidental selection box around the
+     artwork. Suppress it, and swap in the same subtle brightness cue used
+     for hover — but only for :focus-visible, so keyboard users still get
+     an indicator while a plain mouse click doesn't show one at all. */
+  #character { outline: none; }
+  .character.landed:focus-visible { filter: brightness(1.12); }
+  /* Bonus hop-and-spin, played on top of "landed" when clicked: a quick
+     hop in place, then a few extra full turns, ending upright again at
+     the exact same resting transform so "landed" can seamlessly resume
+     once this finishes. */
+  .character.hopping {
+    animation: teriHopSpin 1.6s cubic-bezier(0.45,0,0.2,1) forwards;
+  }
+  @keyframes teriHopSpin {
+    0%   { transform: translate(-130px, 246px) rotate(-720deg) scale(0.68, 0.68); }
+    15%  { transform: translate(-130px, 208px) rotate(-720deg) scale(0.74, 0.6); }
+    30%  { transform: translate(-130px, 252px) rotate(-720deg) scale(0.6, 0.76); }
+    42%  { transform: translate(-130px, 246px) rotate(-720deg) scale(0.68, 0.68); }
+    100% { transform: translate(-130px, 246px) rotate(-1800deg) scale(0.68, 0.68); }
+  }
+
+  .message {
+    text-align: center;
+    font-size: 17px;
+    font-weight: 600;
+    min-height: 24px;
+    margin: 10px 0 4px;
+  }
+  .message.win { color: var(--good); }
+  .message.lose { color: var(--bad); }
+
+  .footer-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .action-btn {
+    background: var(--accent);
+    color: #0b1b22;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .action-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .action-btn:disabled { opacity: 0.4; cursor: default; }
+  .action-btn.secondary { background: #3a4058; color: var(--text); }
+
+  .score {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  .copyright {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 20px;
+    opacity: 0.7;
+  }
+  .copyright a { color: var(--accent); text-decoration: none; }
+  .copyright a:hover { text-decoration: underline; }
+  .copyright .homepage-note { margin-top: 4px; }
+
+  /* Inline answer panel — appears below the cage when a lock is clicked,
+     rather than as a popup, so the question is always in the same reading
+     flow as the cage itself on both desktop and mobile. */
+  .answer-panel {
+    background: #1c2130;
+    border: 1px solid #3a4058;
+    border-radius: 10px;
+    padding: 18px;
+    margin: 4px 0 16px;
+    animation: answerPanelIn 0.22s ease;
+  }
+  .answer-panel[hidden] { display: none; }
+  @keyframes answerPanelIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .answer-panel h2 { font-size: 16px; line-height: 1.4; margin: 0 0 16px; }
+  .lock-form { display: flex; gap: 8px; margin-bottom: 4px; }
+  #lockInput {
+    flex: 1;
+    background: #1c2130;
+    border: 1px solid #3a4058;
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  #lockInput:focus { outline: none; border-color: var(--accent); }
+  #lockInput.shake { animation: shake 0.35s ease; border-color: var(--bad); }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  .lock-hint-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .lightbulb-btn {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+    line-height: 1;
+    padding: 2px;
+  }
+  .lightbulb-btn:hover { transform: scale(1.15); }
+  .lightbulb-btn.used { filter: drop-shadow(0 0 6px #ffd76688); }
+
+  .tooltip { position: relative; }
+  .tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    background: #11151f;
+    color: var(--text);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    z-index: 5;
+  }
+  .tooltip:hover::after, .tooltip:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .lock-hint-box {
+    font-size: 14px;
+    color: var(--muted);
+    font-style: italic;
+    flex: 1;
+  }
+  .lock-hint-box.revealed { color: #ffd766; font-style: normal; }
+
+  .lock-feedback {
+    min-height: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 10px;
+  }
+  .lock-feedback.wrong { color: var(--bad); }
+  .lock-feedback.right { color: var(--good); }
+
+  .lock-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  /* Narrow windows and/or touch devices: scale up type and touch targets
+     so everything stays easy to read and tap without pinch-zooming.
+     Triggered by either signal (narrow viewport OR coarse pointer) since a
+     touch tablet in a wide window still benefits from bigger tap targets. */
+  @media (max-width: 640px), (pointer: coarse) {
+    body { padding: 18px 14px 60px; }
+    h1 { font-size: 30px; }
+    .about-btn { width: 36px; height: 36px; font-size: 18px; }
+    .deck-controls { font-size: 16px; gap: 10px; }
+    #deckSelect { font-size: 17px; padding: 12px 14px; max-width: 100%; }
+    .panel { padding: 18px; }
+    .status-row { font-size: 16px; }
+    .message { font-size: 21px; }
+    .footer-row { margin-top: 18px; }
+    .action-btn { font-size: 18px; padding: 15px 26px; }
+    .score { font-size: 15px; }
+    /* The answer panel gets a more modest bump than the rest of the page —
+       going as large as everything else pushed the cage (and Teri) off
+       screen the moment a lock was clicked, which felt like a jarring
+       layout jump. This keeps it easy to read/tap without that lurch. */
+    .answer-panel { padding: 14px; margin: 4px 0 12px; }
+    .answer-panel h2 { font-size: 17px; margin: 0 0 12px; }
+    .lock-form { flex-wrap: wrap; }
+    .answer-panel .action-btn { font-size: 16px; padding: 12px 18px; }
+    #lockInput { font-size: 16px; padding: 12px 14px; }
+    .lock-hint-row { margin-top: 10px; }
+    .lightbulb-btn { font-size: 26px; }
+    .lock-hint-box { font-size: 15px; }
+    .lock-feedback { font-size: 14px; }
+    .lock-actions { margin-top: 12px; }
+    .overlay-card { padding: 22px; }
+    .overlay-card h2 { font-size: 22px; }
+    .overlay-card p, .overlay-card ul { font-size: 16px; line-height: 1.6; }
+    .copyright { font-size: 13px; }
+
+    /* Redeclaring a @keyframes rule (or, for .character.landed, just a
+       plain rule later in the cascade) fully replaces the desktop version
+       above rather than merging with it. Here that shortens Teri's escape
+       roll to stop right at the cage's edge (x = 60) instead of rolling
+       out into the page margin — on narrow/touch screens there's little
+       to no margin outside the cage, so the longer desktop roll would
+       push Teri off-screen and out of click range. A little overlap with
+       the cage and with the canvas's outer edge is fine here; Teri
+       doesn't need to be fully visible, just still on screen and
+       clickable. */
+    @keyframes teriEscape {
+      0%   { transform: translate(240px, 240px) rotate(0deg) scale(1, 1); }
+      10%  { transform: translate(240px, 206px) rotate(0deg) scale(1.05, 0.92); }
+      20%  { transform: translate(240px, 244px) rotate(0deg) scale(0.93, 1.08); }
+      30%  { transform: translate(240px, 240px) rotate(0deg) scale(1, 1); }
+      100% { transform: translate(60px, 246px) rotate(-720deg) scale(0.68, 0.68); }
+    }
+    .character.landed {
+      transform: translate(60px, 246px) rotate(-720deg) scale(0.68, 0.68);
+    }
+    @keyframes teriHopSpin {
+      0%   { transform: translate(60px, 246px) rotate(-720deg) scale(0.68, 0.68); }
+      15%  { transform: translate(60px, 208px) rotate(-720deg) scale(0.74, 0.6); }
+      30%  { transform: translate(60px, 252px) rotate(-720deg) scale(0.6, 0.76); }
+      42%  { transform: translate(60px, 246px) rotate(-720deg) scale(0.68, 0.68); }
+      100% { transform: translate(60px, 246px) rotate(-1800deg) scale(0.68, 0.68); }
+    }
+  }
+
+  /* Phones (as opposed to tablets caught by the breakpoint above): push
+     the cage itself larger too, since at this width there's little else
+     competing for space. */
+  @media (max-width: 480px) {
+    #cageSvg { max-width: 100%; }
+    h1 { font-size: 28px; }
+    .message { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-row">
+      <h1>Free Teri</h1>
+      <button class="about-btn" id="aboutBtn" aria-label="About Free Teri">?</button>
+    </div>
+    <div class="deck-controls">
+      <select id="deckSelect">
+        <option value="" disabled selected>Choose a topic…</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="overlay" id="aboutOverlay" hidden>
+    <div class="overlay-card">
+      <h2>How to play</h2>
+      <p>Teri the bnick has been captured behind ten locked bars!</p>
+      <ul>
+        <li>Click a lock to answer its question.</li>
+        <li>Answer correctly, and the lock springs open!</li>
+        <li>Click the 💡 for a hint if you are stuck.</li>
+        <li>Answer incorrectly, and you can just try again.</li>
+        <li>Open all ten locks to free Teri!</li>
+        <li>Pick a different topic from the dropdown, or link straight to one with a URL like <code>#signed-lg-artic</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="status-row">
+      <span id="roundInfo">Bars locked: 10 / 10</span>
+      <span id="missedInfo"></span>
+    </div>
+
+    <div class="cage-stage">
+      <svg id="cageSvg" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Light-to-dark sweep across each bar's short axis, giving the
+               flat rects a lit, cylindrical-rod look. -->
+          <linearGradient id="barGradV" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#b7c2dc"></stop>
+            <stop offset="45%" stop-color="#6b7690"></stop>
+            <stop offset="100%" stop-color="#2b3040"></stop>
+          </linearGradient>
+          <linearGradient id="barGradH" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#b7c2dc"></stop>
+            <stop offset="45%" stop-color="#6b7690"></stop>
+            <stop offset="100%" stop-color="#2b3040"></stop>
+          </linearGradient>
+        </defs>
+        <rect class="cage-bg" x="60" y="60" width="360" height="360" rx="14"></rect>
+
+        <g id="character" class="character idle">
+          <svg x="-119.15" y="-135" width="238.3" height="270" viewBox="0 0 332.57 376.86" overflow="visible">
+            <defs>
+              <style>
+                .teri-cls-1 { fill: none; stroke-linecap: round; stroke-width: 2.5px; }
+                .teri-cls-1, .teri-cls-2 { stroke: #231f20; stroke-miterlimit: 10; }
+                .teri-cls-3 { fill: #231f20; }
+                .teri-cls-4 { fill: #a7c1d8; }
+                .teri-cls-2 { fill: #fff; }
+              </style>
+            </defs>
+            <g>
+              <path class="teri-cls-4" d="M168.74,375.61c-24.78,0-37.34-16.24-37.34-48.28,0-11.03,3.61-26.81,10.74-46.9,7.03-19.82,10.59-35.31,10.59-46.07,0-1.69-.5-4.32-1.48-7.82-.39-1.39-1.21-2.6-2.3-3.41-1.32-.98-2.15-1.19-2.62-1.19-10.87,0-27.29,12.64-48.82,37.57-22.32,25.86-39.79,38.62-53.41,38.99-.4,0-.77,0-1.15,0-27.67,0-41.7-13.67-41.7-40.63,0-18.79,17.8-32.81,52.9-41.68,38.65-9.66,62.54-16.97,71.02-21.72,1.27-.71,2.27-1.86,2.82-3.23.83-2.06.55-4.41-.71-6.13-7.2-9.77-29.22-18.92-65.45-27.19C23.45,149.08,3.98,131.74,3.98,106.4c0-7.58,3.23-15.12,9.6-22.42,6.42-7.36,13.73-11.09,21.72-11.09,16.68,0,36.12,11.72,57.79,34.85,21.54,22.84,38.68,37,50.96,42.1.76.32,1.57.48,2.4.48,1.21,0,2.4-.34,3.45-1,3.15-1.97,5.02-5.33,5.02-9,0-11.79-4.29-28.47-12.76-49.57-8.59-21.38-12.94-37.82-12.94-48.86,0-26.96,13.67-40.62,40.62-40.62,21.51,0,32.42,13.67,32.42,40.62,0,10.31-3.43,25.44-10.19,44.98-6.67,19.26-10.05,34.12-10.05,44.16,0,5.35.85,10.04,2.52,13.95.31.73.82,1.41,1.51,2.04l1.31,1.19c1.2,1.09,2.75,1.69,4.36,1.69.91,0,1.78-.19,2.61-.56,12.97-5.86,28.33-18.92,45.65-38.82,17.3-19.88,33.26-29.96,47.43-29.96,10.81,0,20.91,3.68,30.04,10.94,9.2,7.33,13.87,16.58,13.87,27.5,0,19.95-18.75,33.06-55.74,38.97-36.19,5.92-58.48,14.28-66.24,24.85-1.03,1.4-1.41,3.22-1.05,5l.15.73c.23,1.14.72,2.15,1.42,2.93,8.08,9.01,30.96,17.88,68,26.37,33.67,7.77,50.73,23.45,50.73,46.61,0,9.03-3.33,17.23-9.9,24.36-6.6,7.16-14.54,10.79-23.62,10.79-17.47,0-35.46-11.75-53.48-34.94-18.02-23.03-34.36-37.1-48.56-41.82-.65-.21-1.32-.32-2-.32-1.48,0-2.9.51-4,1.44-3.32,2.8-5,7.41-5,13.69,0,11.84,3.75,28.91,11.14,50.73,7.48,22.11,11.28,39.27,11.28,50.99,0,9.42-3.71,17.9-11.03,25.22-7.32,7.32-15.62,11.03-24.67,11.03Z"/>
+              <path class="teri-cls-3" d="M169.84,2.5c20.78,0,31.17,13.12,31.17,39.37,0,10.21-3.37,25.07-10.12,44.57-6.75,19.5-10.12,34.37-10.12,44.57,0,5.55.87,10.36,2.62,14.44.41.95,1.05,1.78,1.82,2.47l1.31,1.19c1.45,1.32,3.32,2.02,5.2,2.02,1.06,0,2.12-.22,3.12-.67,13.19-5.96,28.55-19,46.08-39.14,17.13-19.69,32.62-29.53,46.48-29.53,10.57,0,20.32,3.55,29.26,10.66,8.93,7.11,13.4,15.95,13.4,26.52,0,19.33-18.24,31.91-54.69,37.73-36.71,6.01-59.06,14.46-67.05,25.35-1.26,1.72-1.69,3.9-1.27,5.99l.15.73c.26,1.3.83,2.53,1.71,3.52,8.29,9.24,31.18,18.17,68.65,26.75,33.17,7.66,49.76,22.79,49.76,45.39,0,8.75-3.2,16.6-9.57,23.51-6.38,6.93-13.94,10.39-22.69,10.39-17.14,0-34.64-11.48-52.5-34.45-18.27-23.34-34.65-37.42-49.15-42.24-.78-.26-1.59-.39-2.4-.39-1.73,0-3.45.59-4.8,1.73-3.63,3.07-5.45,7.95-5.45,14.65,0,12.03,3.74,29.07,11.21,51.13,7.47,22.06,11.21,38.92,11.21,50.58,0,9.11-3.55,17.23-10.66,24.34s-15.04,10.66-23.79,10.66c-24.06,0-36.09-15.67-36.09-47.03,0-10.94,3.55-26.43,10.66-46.48,7.11-20.04,10.66-35.55,10.66-46.48,0-1.83-.51-4.55-1.53-8.16-.45-1.61-1.41-3.08-2.76-4.08-1.28-.96-2.41-1.43-3.37-1.43-11.3,0-27.89,12.67-49.76,38.01-21.87,25.35-39.37,38.2-52.5,38.55-.37,0-.75,0-1.12,0-26.96,0-40.45-13.13-40.45-39.38,0-18.23,17.31-31.72,51.95-40.47,38.94-9.73,62.71-17.01,71.33-21.84,1.54-.86,2.72-2.22,3.37-3.86h0c.97-2.43.69-5.22-.86-7.33-7.42-10.08-29.48-19.29-66.18-27.67-37.92-8.75-56.87-25.51-56.87-50.31,0-7.29,3.09-14.49,9.3-21.6,6.2-7.11,13.12-10.66,20.78-10.66,16.41,0,35.36,11.48,56.87,34.45,21.75,23.07,38.88,37.21,51.4,42.4.92.38,1.9.57,2.88.57,1.43,0,2.86-.4,4.11-1.19l.04-.02c3.46-2.16,5.56-5.96,5.56-10.04,0-12.03-4.29-28.71-12.85-50.04-8.57-21.33-12.85-37.46-12.85-48.4,0-26.25,13.12-39.37,39.37-39.37M169.84,0c-13.75,0-24.28,3.56-31.3,10.58-7.02,7.02-10.58,17.55-10.58,31.3,0,11.36,4.26,27.5,13.03,49.33,8.41,20.95,12.67,37.47,12.67,49.11,0,3.24-1.64,6.2-4.39,7.92-.88.55-1.84.83-2.82.83-.66,0-1.31-.13-1.92-.38-12.12-5.02-29.12-19.09-50.53-41.8-21.9-23.38-41.65-35.24-58.69-35.24-8.37,0-16,3.88-22.66,11.52-6.58,7.53-9.91,15.36-9.91,23.24,0,26,19.79,43.74,58.81,52.75,35.93,8.2,57.71,17.19,64.73,26.72,1.01,1.37,1.22,3.26.56,4.92-.44,1.11-1.25,2.03-2.27,2.61-8.38,4.69-32.17,11.96-70.71,21.59-17.58,4.44-31,10.2-39.9,17.13-9.26,7.21-13.95,15.88-13.95,25.76,0,13.77,3.66,24.31,10.87,31.33,7.19,7,17.99,10.55,32.08,10.55.38,0,.76,0,1.15,0,14.02-.38,31.79-13.28,54.36-39.42,21.28-24.64,37.38-37.14,47.87-37.14.1,0,.67.05,1.88.94.87.65,1.53,1.63,1.84,2.75.95,3.39,1.44,5.91,1.44,7.48,0,10.61-3.54,25.97-10.52,45.65-7.17,20.23-10.81,36.15-10.81,47.32,0,16.17,3.21,28.55,9.54,36.8,6.48,8.45,16.26,12.73,29.05,12.73,9.4,0,17.99-3.83,25.56-11.4,7.56-7.56,11.4-16.34,11.4-26.1,0-12.02-3.71-28.83-11.34-51.39-7.35-21.7-11.08-38.63-11.08-50.33,0-5.9,1.53-10.19,4.56-12.74.88-.74,2.01-1.15,3.19-1.15.55,0,1.09.09,1.61.26,13.96,4.64,30.1,18.58,47.97,41.41,18.27,23.49,36.59,35.41,54.47,35.41,9.44,0,17.69-3.77,24.53-11.2,6.79-7.37,10.23-15.85,10.23-25.21,0-23.82-17.39-39.91-51.7-47.82-36.79-8.43-59.44-17.17-67.35-25.99-.55-.61-.94-1.43-1.12-2.34l-.15-.73c-.29-1.44.02-2.9.84-4.02,7.56-10.3,29.58-18.49,65.44-24.36,37.67-6.02,56.78-19.55,56.78-40.2,0-11.32-4.83-20.9-14.34-28.48-9.35-7.44-19.72-11.21-30.81-11.21-14.75,0-30.57,9.94-48.37,30.39-17.21,19.76-32.42,32.72-45.23,38.5-.66.3-1.36.45-2.09.45-1.3,0-2.55-.49-3.52-1.37l-1.31-1.19c-.56-.51-.96-1.05-1.2-1.61-1.61-3.75-2.42-8.28-2.42-13.46,0-9.9,3.36-24.62,9.98-43.75,6.8-19.67,10.25-34.94,10.25-45.39,0-13.64-2.8-24.1-8.33-31.08-5.67-7.16-14.19-10.79-25.34-10.79h0Z"/>
+            </g>
+            <g class="teri-eye">
+              <circle class="teri-cls-2" cx="28.33" cy="109.36" r="15.74"/>
+              <circle class="teri-cls-3" cx="23.31" cy="112.27" r="7.19"/>
+            </g>
+            <path class="teri-cls-1 teri-mouth" d="M64.1,137.22C61.87,147.48,51.77,153.98,41.51,151.75"/>
+          </svg>
+        </g>
+
+        <g id="bars"></g>
+
+        <rect class="cage-frame" x="60" y="60" width="360" height="360" rx="14"></rect>
+
+        <g id="locks"></g>
+      </svg>
+    </div>
+
+    <div class="answer-panel" id="answerPanel" hidden>
+      <h2 id="lockQuestion">Question</h2>
+      <form class="lock-form" id="lockForm" autocomplete="off">
+        <input type="text" id="lockInput" placeholder="Type your answer…" autocomplete="off" />
+        <button type="submit" class="action-btn">Submit</button>
+      </form>
+      <div class="lock-hint-row">
+        <button class="lightbulb-btn tooltip" id="lockHintBtn" type="button" data-tooltip="Click for a hint">💡</button>
+        <div class="lock-hint-box" id="lockHintBox"></div>
+      </div>
+      <div class="lock-feedback" id="lockFeedback"></div>
+      <div class="lock-actions">
+        <button class="action-btn secondary" id="lockCancelBtn" type="button">Cancel</button>
+      </div>
+    </div>
+
+    <div class="message" id="message">Loading topics…</div>
+
+    <div class="footer-row">
+      <button class="action-btn secondary" id="restartBtn" disabled>Reset Cage</button>
+    </div>
+
+    <div class="score" id="score">Escapes: 0 &nbsp;·&nbsp; Missed guesses: 0</div>
+  </div>
+
+  <div class="copyright">
+    ©2026 Nathan Sanders. All rights reserved.
+    <div class="homepage-note">To read the story of Teri the bnick, visit <a href="https://sanders.phonologist.org/teri.html" target="_blank" rel="noopener">their homepage</a>.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Deck files live in data/manifest.json (a plain JSON array of filenames),
+  // same convention as the other games in this series — add/remove decks
+  // just by editing that file.
+  const MANIFEST_URL = "data/manifest.json";
+  const BAR_COUNT = 10; // 5 vertical + 5 horizontal
+  const BAR_RETRACT_MS = 850; // must match the .bar transition duration in CSS
+
+  const V_POS = [120, 180, 240, 300, 360];
+  const H_POS = [120, 180, 240, 300, 360];
+  const FRAME = { x: 60, y: 60, w: 360, h: 360 };
+  const BAR_W = 14;
+
+  let loadedDecks = {};   // slug -> { slug, name, rows }
+  let deckOrder = [];     // slugs in manifest order (successfully loaded)
+  let currentSlug = null;
+
+  let deck = [];           // current deck's rows [{question, hint, answers}]
+  let barAssignments = {}; // barId -> row
+  let openLocks = new Set(); // barIds still locked (state, updated immediately on a correct answer)
+  let revealedCount = 0;     // bars whose retract animation has actually been shown (visual, lags state)
+  let currentBarId = null; // bar id whose question overlay is open
+  let escapes = 0, missed = 0;
+  let freed = false;
+  let caging = false;      // true while the intro cage-assembly animation is playing; blocks lock clicks
+  let cagingTimers = [];   // setTimeout ids for the current cage-assembly sequence, so a restart can cancel stale ones
+  let teriClickable = false; // true once Teri has landed after escaping; click for a bonus hop-and-spin
+
+  const deckSelect = document.getElementById("deckSelect");
+  const roundInfo = document.getElementById("roundInfo");
+  const missedInfo = document.getElementById("missedInfo");
+  const messageEl = document.getElementById("message");
+  const restartBtn = document.getElementById("restartBtn");
+  const scoreEl = document.getElementById("score");
+  const aboutBtn = document.getElementById("aboutBtn");
+  const aboutOverlay = document.getElementById("aboutOverlay");
+  const barsGroup = document.getElementById("bars");
+  const locksGroup = document.getElementById("locks");
+  const characterEl = document.getElementById("character");
+
+  const answerPanel = document.getElementById("answerPanel");
+  const lockQuestion = document.getElementById("lockQuestion");
+  const lockForm = document.getElementById("lockForm");
+  const lockInput = document.getElementById("lockInput");
+  const lockHintBtn = document.getElementById("lockHintBtn");
+  const lockHintBox = document.getElementById("lockHintBox");
+  const lockFeedback = document.getElementById("lockFeedback");
+  const lockCancelBtn = document.getElementById("lockCancelBtn");
+
+  function titleFromSlug(slug) {
+    return slug.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  }
+
+  // Full quote-aware CSV line tokenizer (handles commas inside quoted
+  // fields, and "" as an escaped quote), so question/hint text can safely
+  // contain commas.
+  function parseCSVLine(line) {
+    const fields = [];
+    let cur = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i++; }
+          else { inQuotes = false; }
+        } else {
+          cur += c;
+        }
+      } else {
+        if (c === '"') inQuotes = true;
+        else if (c === ",") { fields.push(cur); cur = ""; }
+        else cur += c;
+      }
+    }
+    fields.push(cur);
+    return fields.map(f => f.trim());
+  }
+
+  // Parses "question,hint,answer1|answer2|..." CSV text. If the first line
+  // has a non-empty first field but empty second/third fields (e.g.
+  // "My Topic,,"), it's treated as a title row supplying the deck's display
+  // name and excluded from the questions. Otherwise the display name falls
+  // back to the filename.
+  function parseCsv(text) {
+    text = text.replace(/^﻿/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    const lines = text.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+    let name = null;
+    const rows = [];
+    lines.forEach((line, idx) => {
+      const f = parseCSVLine(line);
+      const question = (f[0] || "").trim();
+      const hint = (f[1] || "").trim();
+      const answersRaw = (f[2] || "").trim();
+
+      if (idx === 0 && question && !hint && !answersRaw) {
+        name = question;
+        return;
+      }
+      if (/^question$/i.test(question) && /^hint$/i.test(hint)) return; // header row
+      if (!question || !answersRaw) return;
+
+      const answers = answersRaw.split("|").map(s => s.trim()).filter(Boolean);
+      if (!answers.length) return;
+      rows.push({ question, hint, answers });
+    });
+    return { name, rows };
+  }
+
+  function sanitizeSlug(raw) {
+    let s = raw || "";
+    try { s = decodeURIComponent(s); } catch (e) { /* leave as-is */ }
+    return /^[a-z0-9-]+$/i.test(s) ? s : "";
+  }
+
+  function normalizeManifestEntry(raw) {
+    const name = String(raw).trim();
+    const filename = /\.csv$/i.test(name) ? name : `${name}.csv`;
+    const slug = filename.replace(/\.csv$/i, "");
+    return { filename, slug };
+  }
+
+  async function loadManifest() {
+    const res = await fetch(MANIFEST_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${MANIFEST_URL}`);
+    const list = await res.json();
+    if (!Array.isArray(list)) throw new Error(`${MANIFEST_URL} must be a JSON array of filenames`);
+    return list.map(normalizeManifestEntry);
+  }
+
+  async function fetchDeckFile(entry) {
+    const res = await fetch(`data/${entry.filename}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for data/${entry.filename}`);
+    const text = await res.text();
+    const parsed = parseCsv(text);
+    if (!parsed.rows.length) throw new Error(`No valid rows in data/${entry.filename}`);
+    return { slug: entry.slug, name: parsed.name || titleFromSlug(entry.slug), rows: parsed.rows };
+  }
+
+  async function discoverDecks() {
+    let entries;
+    try {
+      entries = await loadManifest();
+    } catch (err) {
+      console.warn(`Free Teri: couldn't read ${MANIFEST_URL} —`, err);
+      return;
+    }
+    const results = await Promise.allSettled(entries.map(fetchDeckFile));
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") {
+        loadedDecks[r.value.slug] = r.value;
+        deckOrder.push(r.value.slug);
+      } else {
+        console.warn(`Free Teri: couldn't load "${entries[i].filename}" —`, r.reason);
+      }
+    });
+  }
+
+  function populateSelect() {
+    const entries = deckOrder.map(slug => loadedDecks[slug]).filter(Boolean);
+    deckSelect.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    placeholder.textContent = "Choose a topic…";
+    if (!currentSlug) placeholder.selected = true;
+    deckSelect.appendChild(placeholder);
+    entries.forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = d.slug;
+      opt.textContent = d.name;
+      if (d.slug === currentSlug) opt.selected = true;
+      deckSelect.appendChild(opt);
+    });
+  }
+
+  function showChooser(reason) {
+    currentSlug = null;
+    clearCagingTimers();
+    caging = true; // markers below aren't wired to real bars anyway, but keep this true for consistency
+    buildBarsAndLocks(false); // just the green pending-lock markers, no bars yet
+    characterEl.classList.remove("escaping");
+    characterEl.classList.remove("caged"); // Teri waits with a smile
+    characterEl.classList.add("idle");
+    characterEl.style.transform = "";
+    roundInfo.textContent = "";
+    missedInfo.textContent = "";
+    messageEl.className = "message";
+    messageEl.textContent = reason || "Choose a topic above to begin.";
+    restartBtn.disabled = true;
+    populateSelect();
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function barIds() {
+    const ids = [];
+    for (let i = 0; i < 5; i++) ids.push(`v${i}`);
+    for (let i = 0; i < 5; i++) ids.push(`h${i}`);
+    return ids;
+  }
+
+  // Builds the 10-question pool for one playthrough. The mixing strategy
+  // depends on how many rows the active deck has, so decks of any size
+  // behave sensibly and, where possible, vary from one playthrough to the
+  // next:
+  //  - more than 10 rows: pick 10 at random with no repeats, so a big
+  //    deck shows a different subset of its questions each time.
+  //  - 5 to 10 rows: use every question at least once (so nothing in a
+  //    small deck ever gets skipped), then pad up to 10 by repeating a
+  //    random subset of them once more each. For a 10-row deck this
+  //    repeats nothing, and just plays all 10.
+  //  - fewer than 5 rows: too few rows to guarantee variety no matter how
+  //    they're combined, so just sample 10 uniformly at random with
+  //    replacement.
+  function buildQuestionPool() {
+    const n = deck.length;
+    if (n > BAR_COUNT) {
+      return shuffle(deck).slice(0, BAR_COUNT);
+    }
+    if (n >= 5) {
+      const shuffledDeck = shuffle(deck);
+      const repeats = shuffledDeck.slice(0, BAR_COUNT - n); // random subset to double up
+      return shuffledDeck.concat(repeats);
+    }
+    const pool = [];
+    for (let i = 0; i < BAR_COUNT; i++) {
+      pool.push(deck[Math.floor(Math.random() * n)]);
+    }
+    return pool;
+  }
+
+  // Assigns one pooled question to each of the 10 bars. The bar order is
+  // shuffled independently of the pool, so which physical bar ends up
+  // with which question is randomized regardless of how the pool itself
+  // was built.
+  function assignQuestions() {
+    const ids = shuffle(barIds());
+    const pool = buildQuestionPool();
+    const assignments = {};
+    ids.forEach((id, i) => { assignments[id] = pool[i]; });
+    return assignments;
+  }
+
+  // includeBars=true builds real, playable bars+locks, starting fully
+  // hidden/pending so startCagingSequence() can animate them into place.
+  // includeBars=false (used for the pre-game chooser) builds only the
+  // green marker circles, with no bars at all.
+  function buildBarsAndLocks(includeBars) {
+    if (includeBars === undefined) includeBars = true;
+    barsGroup.innerHTML = "";
+    locksGroup.innerHTML = "";
+    const svgNS = "http://www.w3.org/2000/svg";
+
+    V_POS.forEach((pos, i) => {
+      const id = `v${i}`;
+      if (includeBars) {
+        const rect = document.createElementNS(svgNS, "rect");
+        rect.setAttribute("class", "bar vertical retracted");
+        rect.setAttribute("id", `bar-${id}`);
+        rect.setAttribute("x", pos - BAR_W / 2);
+        rect.setAttribute("y", FRAME.y);
+        rect.setAttribute("width", BAR_W);
+        rect.setAttribute("height", FRAME.h);
+        rect.setAttribute("rx", BAR_W / 2);
+        barsGroup.appendChild(rect);
+      }
+      locksGroup.appendChild(makeLock(includeBars ? id : `chooser-${id}`, pos, FRAME.y, { pending: true }));
+    });
+
+    H_POS.forEach((pos, i) => {
+      const id = `h${i}`;
+      if (includeBars) {
+        const rect = document.createElementNS(svgNS, "rect");
+        rect.setAttribute("class", "bar horizontal retracted");
+        rect.setAttribute("id", `bar-${id}`);
+        rect.setAttribute("x", FRAME.x);
+        rect.setAttribute("y", pos - BAR_W / 2);
+        rect.setAttribute("width", FRAME.w);
+        rect.setAttribute("height", BAR_W);
+        rect.setAttribute("rx", BAR_W / 2);
+        barsGroup.appendChild(rect);
+      }
+      locksGroup.appendChild(makeLock(includeBars ? id : `chooser-${id}`, FRAME.x + FRAME.w, pos, { pending: true }));
+    });
+
+    // Gate all interactivity at the group level during the intro — this
+    // covers locks that have already cosmetically turned red but whose
+    // siblings are still rising, not just the ones still green/pending.
+    locksGroup.classList.add("caging");
+  }
+
+  function makeLock(barId, x, y, opts) {
+    opts = opts || {};
+    const svgNS = "http://www.w3.org/2000/svg";
+    const g = document.createElementNS(svgNS, "g");
+    g.setAttribute("class", opts.pending ? "lock pending" : "lock");
+    g.setAttribute("id", `lock-${barId}`);
+    g.setAttribute("data-bar", barId);
+    g.setAttribute("transform", `translate(${x},${y})`);
+    g.setAttribute("tabindex", "0");
+    g.setAttribute("role", "button");
+    g.setAttribute("aria-label", "Answer this lock's question");
+
+    const hit = document.createElementNS(svgNS, "circle");
+    hit.setAttribute("class", "lock-hit");
+    hit.setAttribute("r", "22");
+    g.appendChild(hit);
+
+    // Dark circle stays put after the lock is solved, marking the spot;
+    // only the padlock glyph on top of it fades away.
+    const circle = document.createElementNS(svgNS, "circle");
+    circle.setAttribute("class", "lock-circle");
+    circle.setAttribute("r", "17");
+    g.appendChild(circle);
+
+    const glyph = document.createElementNS(svgNS, "g");
+    glyph.setAttribute("class", "lock-glyph");
+
+    const shackle = document.createElementNS(svgNS, "path");
+    shackle.setAttribute("class", "lock-shackle");
+    shackle.setAttribute("d", "M -5,-1 v -3 a 5,5 0 0 1 10,0 v 3");
+    glyph.appendChild(shackle);
+
+    const body = document.createElementNS(svgNS, "rect");
+    body.setAttribute("class", "lock-body");
+    body.setAttribute("x", "-7.5");
+    body.setAttribute("y", "-1.5");
+    body.setAttribute("width", "15");
+    body.setAttribute("height", "11");
+    body.setAttribute("rx", "2.2");
+    glyph.appendChild(body);
+
+    const keyhole = document.createElementNS(svgNS, "circle");
+    keyhole.setAttribute("class", "lock-keyhole");
+    keyhole.setAttribute("cx", "0");
+    keyhole.setAttribute("cy", "3.2");
+    keyhole.setAttribute("r", "1.5");
+    glyph.appendChild(keyhole);
+
+    g.appendChild(glyph);
+
+    g.addEventListener("click", () => openLock(barId));
+    g.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLock(barId); }
+    });
+
+    return g;
+  }
+
+  function activateDeck(slug, opts) {
+    opts = opts || {};
+    const entry = loadedDecks[slug];
+    if (!entry) return false;
+    currentSlug = slug;
+    restartBtn.disabled = false;
+    populateSelect();
+    if (opts.updateHash !== false) {
+      history.replaceState(null, "", `#${slug}`);
+    }
+    deck = entry.rows;
+    startCage();
+    return true;
+  }
+
+  function startCage() {
+    barAssignments = assignQuestions();
+    openLocks = new Set(barIds());
+    revealedCount = 0;
+    missed = 0;
+    freed = false;
+
+    clearCagingTimers();
+    buildBarsAndLocks(true); // bars start hidden, locks start green/pending
+    characterEl.classList.remove("escaping", "landed", "hopping");
+    characterEl.classList.remove("caged"); // Teri starts this round with a smile
+    characterEl.classList.add("idle");
+    characterEl.removeAttribute("tabindex");
+    teriClickable = false;
+    // reset any inline transform left over from a previous escape
+    characterEl.style.transform = "";
+
+    messageEl.textContent = "";
+    messageEl.className = "message";
+    updateStatus();
+    updateScore();
+    closeAnswerPanel();
+
+    startCagingSequence();
+  }
+
+  function clearCagingTimers() {
+    cagingTimers.forEach(id => clearTimeout(id));
+    cagingTimers = [];
+  }
+
+  // Plays the intro: bars rise/slide into place one at a time — each
+  // starting once the previous one is halfway there — using the exact
+  // reverse of the retract animation (bars are created with the
+  // "retracted" class already applied, so simply removing it plays the
+  // same transition backwards). Each arrival flips its lock from the
+  // green "pending" marker to the normal red/locked look. The first
+  // arrival is also the cue for Teri to stop smiling. Locks stay inert
+  // (see the "caging" class on the locks group) until every bar is in,
+  // at which point they all pulse red once before becoming clickable.
+  function startCagingSequence() {
+    caging = true;
+    locksGroup.classList.add("caging");
+
+    // Every bar was just created with the "retracted" class already on it
+    // (see buildBarsAndLocks), and below we're about to remove that class
+    // on a timer to animate it into place. Without forcing the browser to
+    // commit that starting style first, the "add retracted" (on creation)
+    // and "remove retracted" (on the timer, which can fire before the next
+    // paint) changes can get coalesced into a single style pass — so the
+    // transition never plays and the bar just snaps straight to its raised
+    // position. That's what causes the first bar to sometimes look already
+    // up on refresh. Reading a layout property forces a synchronous style
+    // flush, guaranteeing the retracted state is committed before anything
+    // removes it, so the class removal below is always seen as a real
+    // transition.
+    void barsGroup.getBoundingClientRect();
+
+    const order = barIds(); // [v0..v4, h0..h4] — leftmost vertical first, then top-down horizontal
+    const half = BAR_RETRACT_MS / 2;
+
+    order.forEach((id, i) => {
+      const startAt = i * half;
+
+      cagingTimers.push(setTimeout(() => {
+        const barEl = document.getElementById(`bar-${id}`);
+        if (barEl) barEl.classList.remove("retracted"); // rise/slide into place
+      }, startAt));
+
+      cagingTimers.push(setTimeout(() => {
+        const lockEl = document.getElementById(`lock-${id}`);
+        if (lockEl) lockEl.classList.remove("pending"); // circle turns red, lock fades in
+        if (i === 0) {
+          characterEl.classList.add("caged"); // smile -> frown, once, on the very first lock
+        }
+      }, startAt + BAR_RETRACT_MS));
+    });
+
+    const totalMs = (order.length - 1) * half + BAR_RETRACT_MS;
+    cagingTimers.push(setTimeout(() => {
+      const allLocks = locksGroup.querySelectorAll(".lock");
+      allLocks.forEach(l => l.classList.add("glow-pulse"));
+      cagingTimers.push(setTimeout(() => {
+        allLocks.forEach(l => l.classList.remove("glow-pulse"));
+        locksGroup.classList.remove("caging");
+        caging = false;
+      }, 1000)); // two 0.5s pulses
+    }, totalMs));
+  }
+
+  function updateStatus() {
+    roundInfo.textContent = `Bars locked: ${openLocks.size} / ${BAR_COUNT}`;
+    missedInfo.textContent = missed > 0 ? `Missed guesses: ${missed}` : "";
+  }
+
+  function updateScore() {
+    scoreEl.textContent = `Escapes: ${escapes} · Missed guesses: ${missed}`;
+  }
+
+  function normalize(s) {
+    return s.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.,!?;:'"]/g, "");
+  }
+
+  function openLock(barId) {
+    if (caging || freed || !openLocks.has(barId)) return;
+    currentBarId = barId;
+    const row = barAssignments[barId];
+    lockQuestion.textContent = row.question;
+    lockInput.value = "";
+    lockFeedback.textContent = "";
+    lockFeedback.className = "lock-feedback";
+    lockHintBox.textContent = "";
+    lockHintBox.classList.remove("revealed");
+    lockHintBtn.classList.remove("used");
+    answerPanel.hidden = false;
+    // The panel lives below the cage now instead of popping up as a modal,
+    // so on short/mobile viewports it can end up out of view — bring it
+    // into frame instead of leaving the player to scroll and hunt for it.
+    // Only do this when the panel actually isn't fully visible yet: on a
+    // normal desktop-height window it already fits, and calling
+    // scrollIntoView unconditionally there just produces a needless little
+    // scroll jump every time a lock is clicked.
+    const rect = answerPanel.getBoundingClientRect();
+    const fullyVisible = rect.top >= 0 && rect.bottom <= (window.innerHeight || document.documentElement.clientHeight);
+    if (!fullyVisible) {
+      answerPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    setTimeout(() => lockInput.focus(), 30);
+  }
+
+  function closeAnswerPanel() {
+    answerPanel.hidden = true;
+    currentBarId = null;
+  }
+
+  function submitAnswer() {
+    if (!currentBarId) return;
+    const barId = currentBarId;
+    const row = barAssignments[barId];
+    const guess = normalize(lockInput.value);
+    if (!guess) return;
+    const correct = row.answers.some(a => normalize(a) === guess);
+
+    if (correct) {
+      // Commit the state change right away (so the lock can't be reopened),
+      // but hold off on the visible retraction for a beat so the player has
+      // time to read "Correct!" before the answer panel closes and the bar
+      // slides away.
+      openLocks.delete(barId);
+      lockFeedback.textContent = "Correct! The lock springs open.";
+      lockFeedback.className = "lock-feedback right";
+      setTimeout(() => {
+        closeAnswerPanel();
+        setTimeout(() => revealRetract(barId), 250);
+      }, 700);
+    } else {
+      missed++;
+      updateStatus();
+      updateScore();
+      lockFeedback.textContent = "Not quite — try again.";
+      lockFeedback.className = "lock-feedback wrong";
+      lockInput.classList.remove("shake");
+      void lockInput.offsetWidth; // restart animation
+      lockInput.classList.add("shake");
+      lockInput.select();
+    }
+  }
+
+  function revealRetract(barId) {
+    const lockEl = document.getElementById(`lock-${barId}`);
+    const barEl = document.getElementById(`bar-${barId}`);
+    if (lockEl) lockEl.classList.add("solved");
+    if (barEl) barEl.classList.add("retracted");
+    updateStatus();
+
+    // Use a dedicated visual counter (not openLocks.size) for the win
+    // check: when answers land close together, every bar's state can
+    // already be deleted from openLocks well before all of their delayed
+    // reveals have fired, which would make openLocks.size===0 read true
+    // for several different reveals and fire the escape sequence more than
+    // once. revealedCount only increments once per bar, right here.
+    revealedCount++;
+    if (!freed && revealedCount >= BAR_COUNT) {
+      freed = true;
+      // Wait for the last bar to finish sliding away before Teri rolls out.
+      setTimeout(freeTeri, BAR_RETRACT_MS + 100);
+    }
+  }
+
+  function freeTeri() {
+    characterEl.classList.remove("idle");
+    characterEl.classList.remove("caged"); // morph frown -> smile, right as the escape starts
+    characterEl.classList.add("escaping"); // kicks off the bounce-then-roll keyframe animation
+    // Wait for the actual animation to finish rather than guessing its
+    // duration in a setTimeout, so this can't drift out of sync if the
+    // animation's timing is ever tweaked.
+    characterEl.addEventListener("animationend", () => {
+      characterEl.classList.remove("escaping");
+      characterEl.classList.add("landed"); // static resting pose — safe to toggle other classes around it
+      characterEl.setAttribute("tabindex", "0");
+      characterEl.setAttribute("role", "button");
+      characterEl.setAttribute("aria-label", "Click Teri to celebrate");
+      teriClickable = true;
+      escapes++;
+      updateScore();
+      messageEl.textContent = "Great job, you have freed Teri! 🎉";
+      messageEl.className = "message win";
+    }, { once: true });
+  }
+
+  // Bonus fun once Teri is free: click (or Enter/Space when focused) for a
+  // quick hop and a few spins in place. Blocked while a hop is already
+  // playing so clicks can't stack/overlap; blocked entirely until Teri has
+  // actually landed after the escape.
+  function playHopSpin() {
+    if (!teriClickable) return;
+    teriClickable = false;
+    characterEl.classList.add("hopping");
+  }
+  characterEl.addEventListener("click", playHopSpin);
+  characterEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playHopSpin(); }
+  });
+  characterEl.addEventListener("animationend", (e) => {
+    if (e.animationName !== "teriHopSpin") return;
+    characterEl.classList.remove("hopping");
+    teriClickable = true;
+  });
+
+  lockForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitAnswer();
+  });
+  lockCancelBtn.addEventListener("click", closeAnswerPanel);
+  lockHintBtn.addEventListener("click", () => {
+    if (!currentBarId) return;
+    const row = barAssignments[currentBarId];
+    lockHintBox.textContent = row.hint || "(no hint available)";
+    lockHintBox.classList.add("revealed");
+    lockHintBtn.classList.add("used");
+    // Clicking a <button> moves browser focus to the button itself, which
+    // would pull focus away from the answer field the player is typing
+    // into. Send it back so they can keep typing without an extra click.
+    lockInput.focus();
+  });
+
+  function toggleAbout(show) {
+    const open = show !== undefined ? show : aboutOverlay.hidden;
+    aboutOverlay.hidden = !open;
+    aboutBtn.classList.toggle("active", open);
+  }
+  aboutBtn.addEventListener("click", () => toggleAbout());
+  aboutOverlay.addEventListener("click", (e) => {
+    if (e.target === aboutOverlay) toggleAbout(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (!answerPanel.hidden) closeAnswerPanel();
+      else if (!aboutOverlay.hidden) toggleAbout(false);
+    }
+  });
+
+  restartBtn.addEventListener("click", () => {
+    if (!currentSlug) return;
+    startCage();
+  });
+
+  deckSelect.addEventListener("change", () => {
+    const slug = deckSelect.value;
+    deckSelect.blur();
+    if (slug) activateDeck(slug);
+  });
+
+  window.addEventListener("hashchange", () => {
+    const slug = sanitizeSlug(location.hash.slice(1));
+    if (slug && loadedDecks[slug] && slug !== currentSlug) {
+      activateDeck(slug, { updateHash: false });
+    }
+  });
+
+  async function init() {
+    messageEl.textContent = "Loading topics…";
+    await discoverDecks();
+
+    if (Object.keys(loadedDecks).length === 0) {
+      showChooser("No topics could be loaded. Serve this page over http(s) with a “data” folder (containing manifest.json) alongside it.");
+      return;
+    }
+
+    const hashSlug = sanitizeSlug(location.hash.slice(1));
+    if (hashSlug && loadedDecks[hashSlug]) {
+      activateDeck(hashSlug, { updateHash: false });
+    } else if (hashSlug) {
+      showChooser(`No topic named "${hashSlug}" was found — pick one below.`);
+    } else {
+      showChooser();
+    }
+  }
+
+  // Blink Teri's eyes at random intervals — exponentially distributed so
+  // blinks feel natural (mostly short gaps, occasionally a longer pause),
+  // averaging one blink every ~10 seconds. Runs continuously regardless of
+  // game state, since Teri is always on screen.
+  const AVG_BLINK_MS = 10000;
+  function scheduleBlink() {
+    const interval = -Math.log(1 - Math.random()) * AVG_BLINK_MS;
+    setTimeout(() => {
+      document.querySelectorAll(".teri-eye").forEach(eye => eye.classList.add("blink"));
+      setTimeout(() => {
+        document.querySelectorAll(".teri-eye").forEach(eye => eye.classList.remove("blink"));
+      }, 120);
+      scheduleBlink();
+    }, interval);
+  }
+  scheduleBlink();
+
+  init();
+})();
+</script>
+</body>
+</html>

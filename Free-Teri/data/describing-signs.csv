@@ -1,0 +1,11 @@
+﻿Describing Signs,,
+What is the name for the five basic properties of a sign?,"These are handshape, orientation, location, movement, and nonmanuals.",parameter|parameters|prime|primes
+Which parameter is defined by how the base and interphalanegal joints are configured in a fixed position?,"An example is A in ASL, which is a closed fist with the thumb along the side.",handshape|hand shape
+Which parameter is defined by which direction the palm and metacarpals are facing?,"This parameter cannot be changed by moving the base or interphalangeal joints, but it can be drastically changed by moving the other joints.",orientation
+Which parameter is defined by where in space the hands are positioned?,The default value of this parameter is neutral signing space.,location
+Which parameter is defined by actively changing the configuration of one or more joints?,This parameter has two basic types: path and local.,movement
+Which type of movement involves movement only of the shoulder and/or elbow?,"This tends to result in large movements, often tracing a route through space.",path|path movement
+"Which type of movement involves movement only of the radioulnar, wrist, base knuckles, and/or interphalalngeal joints?","This tends to result in small movements, often without tracing a route through space.",local|internal|local movement|internal movement
+Who created the first significant notation system for signed langauges?,He is also responsible for rigorously analyzing signed langauges using the tools of linguistics.,Stokoe|William Stokoe
+What is the name for two signs that have all the same parameters except for one?,"An example is SORRY and PLEASE in ASL, which have different handshapes but otherwise have the same parameters.",minimal pair|minimal pairs
+What is the name for the bones inside the hands that connect to the wrist and the base knuckles?,These bones are crucial for defining the direction of finger orientation.,metacarpal|metacarpals
