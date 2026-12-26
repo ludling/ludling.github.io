@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correspondence</title>
+<style>
+  :root {
+    --bg: #1e2230;
+    --panel: #272c3f;
+    --accent: #5ac8fa;
+    --good: #4caf50;
+    --bad: #e05c5c;
+    --text: #eef0f6;
+    --muted: #9aa0b4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 60px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: 0.5px; }
+
+  .title-row { display: flex; align-items: center; gap: 8px; }
+  .about-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #3a4058;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .about-btn:hover { border-color: var(--accent); color: var(--text); }
+  .about-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0b1b22;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 12, 20, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 10;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay-card {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .overlay-card h2 { margin: 0 0 12px; font-size: 18px; }
+  .overlay-card p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--text); }
+  .overlay-card ul { margin: 0 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--text); }
+  .overlay-card code {
+    background: #1c2130;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+
+  .deck-controls { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+  #deckSelect {
+    background: var(--panel);
+    border: 1px solid #3a4058;
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    max-width: 220px;
+  }
+  #deckSelect:hover { border-color: var(--accent); }
+
+  .panel {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  /* Tooltip: shows instantly on hover/focus, no native title delay. */
+  .tooltip { position: relative; }
+  .tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    background: #11151f;
+    color: var(--text);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    z-index: 5;
+  }
+  .tooltip:hover::after,
+  .tooltip:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .tooltip:disabled::after { content: none; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .icon-btn {
+    background: none;
+    border: 1px solid #3a4058;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 18px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    line-height: 1;
+    padding: 6px 10px;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--text); }
+  .icon-btn.active { border-color: var(--accent); color: var(--text); background: #33445a; }
+  .icon-btn:disabled { opacity: 0.35; cursor: default; }
+
+  .mode-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .mode-label { transition: color 0.15s ease, font-weight 0.15s ease; }
+  .mode-label.active { color: var(--text); font-weight: 700; }
+  .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch input:disabled ~ .slider-track { cursor: default; opacity: 0.4; }
+  .slider-track {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    background: #3a4058;
+    transition: background 0.2s ease;
+    border-radius: 22px;
+  }
+  .slider-track::before {
+    content: "";
+    position: absolute;
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    bottom: 3px;
+    background: var(--text);
+    transition: transform 0.2s ease, background 0.2s ease;
+    border-radius: 50%;
+  }
+  .switch input:checked + .slider-track { background: var(--accent); }
+  .switch input:checked + .slider-track::before { transform: translateX(18px); background: #0b1b22; }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .timer-display { font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
+  .timer-display[hidden] { display: none; }
+
+  .board {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 14px 0 6px;
+    perspective: 800px;
+  }
+  .card {
+    position: relative;
+    cursor: pointer;
+    width: 84px;
+    height: 84px;
+    flex: 0 0 84px;
+  }
+  .card.matched-hidden { visibility: hidden; }
+  .card.cleared {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  .card-number {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    z-index: 3;
+    display: none;
+    pointer-events: none;
+  }
+  .board.show-numbers .card-number { display: block; }
+  .card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.45s ease;
+    border-radius: 10px;
+  }
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+  .card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 10px;
+    border: 2px solid #3a4058;
+    background: #2f3548;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    text-align: center;
+    overflow: hidden;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .card-face.card-front {
+    transform: rotateY(180deg);
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.15;
+    /* Only break at spaces, slashes, and existing hyphens — never mid-word.
+       fitCardFont() shrinks the font instead when a word is too wide. */
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+  /* Bracketed IPA transcriptions render best in a serif face, unbolded. */
+  .card-face.card-front.ipa { font-family: "Times New Roman", Times, serif; font-weight: 400; }
+  .card-face.card-back { font-size: 36px; font-weight: 800; color: #ffd766; }
+  .card:not(.flipped):not(.cleared):hover .card-face { border-color: var(--accent); }
+  .card.selected .card-face { border-color: var(--accent); }
+  .card.correct .card-face { border-color: var(--good); box-shadow: 0 0 10px rgba(76,175,80,0.65); }
+  .card.wrong .card-face { border-color: var(--bad); box-shadow: 0 0 10px rgba(224,92,92,0.65); }
+
+  .message {
+    text-align: center;
+    font-size: 17px;
+    font-weight: 600;
+    min-height: 24px;
+    margin: 10px 0 4px;
+  }
+  .message.win { color: var(--good); }
+
+  .footer-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .action-btn {
+    background: var(--accent);
+    color: #0b1b22;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .action-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .action-btn:disabled { opacity: 0.4; cursor: default; }
+  .action-btn.secondary { background: #3a4058; color: var(--text); }
+
+  .score {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  .copyright {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 20px;
+    opacity: 0.7;
+  }
+
+  /* Narrow windows and phones: everything scales up — bigger cards, bigger
+     text, bigger tap targets — rather than just shrinking to fit. Keyed off
+     viewport width (not device detection), since that's what actually
+     determines how much room there is to work with. */
+  @media (max-width: 640px) {
+    body { padding: 16px 8px 40px; }
+    h1 { font-size: 26px; }
+    .about-btn { width: 34px; height: 34px; font-size: 17px; }
+
+    #deckSelect { font-size: 15px; padding: 10px 12px; max-width: 56vw; }
+
+    .panel { padding: 10px; }
+
+    .overlay-card { padding: 20px; }
+    .overlay-card h2 { font-size: 20px; }
+    .overlay-card p, .overlay-card ul { font-size: 15.5px; line-height: 1.55; }
+
+    .toolbar { gap: 14px; }
+    .icon-btn { font-size: 22px; padding: 10px 14px; min-width: 46px; min-height: 46px; }
+    .mode-toggle { font-size: 15px; gap: 10px; }
+    .switch { width: 48px; height: 27px; }
+    .slider-track::before { height: 21px; width: 21px; }
+    .switch input:checked + .slider-track::before { transform: translateX(21px); }
+
+    .status-row { font-size: 15px; }
+
+    /* Card size is tuned so four fit per row down to ~360px-wide phones:
+       4 cards + 3 gaps must clear (viewport - body padding - panel padding). */
+    .board { gap: 8px; }
+    .card { width: 74px; height: 74px; flex: 0 0 74px; }
+    .card-number { font-size: 11px; top: 4px; left: 5px; }
+    .card-face.card-back { font-size: 32px; }
+
+    .message { font-size: 19px; }
+
+    .footer-row { gap: 14px; }
+    .action-btn { padding: 14px 24px; font-size: 16px; }
+
+    .score { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-row">
+      <h1>Correspondence</h1>
+      <button class="about-btn" id="aboutBtn" aria-label="About Correspondence">?</button>
+    </div>
+    <div class="deck-controls">
+      <select id="deckSelect">
+        <option value="" disabled selected>Choose a topic…</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="overlay" id="aboutOverlay" hidden>
+    <div class="overlay-card">
+      <h2>How to play</h2>
+      <p>Find every matching pair hidden among the cards.</p>
+      <ul>
+        <li>Click two cards to compare them.</li>
+        <li>A green glow means they match; a red glow means they don't.</li>
+        <li>Once a pair is compared, click <code>Clear Selection</code> — or just click anywhere — to dismiss it: a match is removed from the board (in place, nothing else rearranges), a mismatch just clears the glow and stays put. <code>Clear Selection</code> lights up blue whenever a pair is waiting to be dismissed.</li>
+        <li>Clear every card from the board to win. <code>New Board</code> stays dark while you play and turns blue once the board is fully cleared, ready for another round.</li>
+        <li>⏱ shows/hides a running timer that keeps ticking in the background. <code>#</code> shows/hides small numbers on each card. 🔀 shuffles the cards' positions on the board (same cards, new layout).</li>
+        <li>The Match/Memory switch toggles whether cards start face-up or face-down, keeping the same board — face-down cards show a gold <code>?</code> until you pick them.</li>
+        <li>Pick a different word list from the dropdown, or link straight to one with a URL like <code>#basic-vowels</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <button class="icon-btn tooltip" id="timerBtn" data-tooltip="Show/hide timer" disabled>⏱</button>
+      <button class="icon-btn tooltip" id="numberBtn" data-tooltip="Show/hide card numbers" disabled>#</button>
+      <div class="mode-toggle tooltip" data-tooltip="Switch between Match and Memory mode">
+        <span class="mode-label active" id="modeLabelMatch">Match</span>
+        <label class="switch">
+          <input type="checkbox" id="modeSwitch" disabled>
+          <span class="slider-track"></span>
+        </label>
+        <span class="mode-label" id="modeLabelMemory">Memory</span>
+      </div>
+      <button class="icon-btn tooltip" id="shuffleBtn" data-tooltip="Shuffle card positions" disabled>🔀</button>
+    </div>
+
+    <div class="status-row">
+      <span id="roundInfo"></span>
+      <span class="timer-display" id="timerDisplay" hidden>00:00</span>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div class="message" id="message">Loading word lists…</div>
+
+    <div class="footer-row">
+      <button class="action-btn secondary" id="clearBtn" disabled>Clear Selection</button>
+      <button class="action-btn secondary" id="newBoardBtn" disabled>New Board</button>
+    </div>
+
+    <div class="score" id="score">Attempts: 0 &nbsp;·&nbsp; Mismatches: 0</div>
+  </div>
+
+  <div class="copyright">©2026 Nathan Sanders. All rights reserved.</div>
+</div>
+
+<script>
+(function () {
+  // Nothing about which CSVs exist is hardcoded here — the list of files
+  // lives in data/manifest.json (a plain JSON array of filenames) so decks
+  // can be added, renamed, or removed just by editing that file.
+  const MANIFEST_URL = "data/manifest.json";
+
+  let loadedDecks = {};    // slug -> { slug, name, rows }
+  let deckOrder = [];      // slugs in manifest order (successfully-loaded ones only)
+  let currentSlug = null;
+  let deckRows = [];       // current deck's {term, definition} pairs
+
+  let cards = [];          // current board's card objects
+  let selected = [];       // ids of currently selected (max 2) cards
+  let awaitingClear = false;
+  let lastResult = null;   // 'match' | 'mismatch'
+  let matchedPairs = 0, totalPairs = 0;
+  let attempts = 0, mismatches = 0;
+  let gameWon = false;
+
+  let memoryMode = false;
+  let showNumbers = false;
+  let showTimer = false;
+  let timerSeconds = 0;
+  let timerInterval = null;
+
+  const aboutBtn = document.getElementById("aboutBtn");
+  const aboutOverlay = document.getElementById("aboutOverlay");
+  const deckSelect = document.getElementById("deckSelect");
+  const timerBtn = document.getElementById("timerBtn");
+  const timerDisplay = document.getElementById("timerDisplay");
+  const numberBtn = document.getElementById("numberBtn");
+  const modeSwitch = document.getElementById("modeSwitch");
+  const modeLabelMatch = document.getElementById("modeLabelMatch");
+  const modeLabelMemory = document.getElementById("modeLabelMemory");
+  const shuffleBtn = document.getElementById("shuffleBtn");
+  const roundInfo = document.getElementById("roundInfo");
+  const boardEl = document.getElementById("board");
+  const messageEl = document.getElementById("message");
+  const clearBtn = document.getElementById("clearBtn");
+  const newBoardBtn = document.getElementById("newBoardBtn");
+  const scoreEl = document.getElementById("score");
+
+  function titleFromSlug(slug) {
+    return slug.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  }
+
+  function parseLine(line) {
+    let term, definition;
+    if (line[0] === '"') {
+      const m = line.match(/^"((?:[^"]|"")*)"\s*,\s*(.*)$/);
+      if (m) {
+        term = m[1].replace(/""/g, '"');
+        definition = m[2];
+      } else {
+        const idx = line.indexOf(",");
+        term = idx === -1 ? line : line.slice(0, idx);
+        definition = idx === -1 ? "" : line.slice(idx + 1);
+      }
+    } else {
+      const idx = line.indexOf(",");
+      term = idx === -1 ? line : line.slice(0, idx);
+      definition = idx === -1 ? "" : line.slice(idx + 1);
+    }
+    term = term.trim();
+    definition = definition.trim().replace(/^"|"$/g, "");
+    return { term, definition };
+  }
+
+  // Parses "term,definition" CSV text — here each row is one matching pair
+  // (term card <-> definition card). If the first line has a non-empty first
+  // field but an EMPTY second field (e.g. "Basic Vowels,"), it's treated as a
+  // title row supplying the deck's display name and excluded from the pair
+  // list. Otherwise every line (including the first) is treated as data and
+  // the display name falls back to the filename.
+  function parseCsv(text) {
+    text = text.replace(/^﻿/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    const lines = text.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+    let name = null;
+    const rows = [];
+    lines.forEach((line, idx) => {
+      const parsed = parseLine(line);
+      if (idx === 0 && line.includes(",") && parsed.definition === "" && parsed.term) {
+        name = parsed.term;
+        return;
+      }
+      if (/^term$/i.test(parsed.term) && /^definition$/i.test(parsed.definition)) return;
+      if (parsed.term) rows.push(parsed);
+    });
+    return { name, rows };
+  }
+
+  function sanitizeSlug(raw) {
+    let s = raw || "";
+    try { s = decodeURIComponent(s); } catch (e) { /* leave as-is */ }
+    return /^[a-z0-9-]+$/i.test(s) ? s : "";
+  }
+
+  // A manifest entry may be given with or without the .csv extension.
+  function normalizeManifestEntry(raw) {
+    const name = String(raw).trim();
+    const filename = /\.csv$/i.test(name) ? name : `${name}.csv`;
+    const slug = filename.replace(/\.csv$/i, "");
+    return { filename, slug };
+  }
+
+  async function loadManifest() {
+    const res = await fetch(MANIFEST_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${MANIFEST_URL}`);
+    const list = await res.json();
+    if (!Array.isArray(list)) throw new Error(`${MANIFEST_URL} must be a JSON array of filenames`);
+    return list.map(normalizeManifestEntry);
+  }
+
+  async function fetchDeckFile(entry) {
+    const res = await fetch(`data/${entry.filename}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for data/${entry.filename}`);
+    const text = await res.text();
+    const parsed = parseCsv(text);
+    if (!parsed.rows.length) throw new Error(`No valid rows in data/${entry.filename}`);
+    return { slug: entry.slug, name: parsed.name || titleFromSlug(entry.slug), rows: parsed.rows };
+  }
+
+  async function discoverDecks() {
+    let entries;
+    try {
+      entries = await loadManifest();
+    } catch (err) {
+      console.warn(`Correspondence: couldn't read ${MANIFEST_URL} —`, err);
+      return;
+    }
+    const results = await Promise.allSettled(entries.map(fetchDeckFile));
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") {
+        loadedDecks[r.value.slug] = r.value;
+        deckOrder.push(r.value.slug);
+      } else {
+        console.warn(`Correspondence: couldn't load "${entries[i].filename}" —`, r.reason);
+      }
+    });
+  }
+
+  function populateSelect() {
+    const entries = deckOrder.map(slug => loadedDecks[slug]).filter(Boolean);
+    deckSelect.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    placeholder.textContent = "Choose a topic…";
+    if (!currentSlug) placeholder.selected = true;
+    deckSelect.appendChild(placeholder);
+    entries.forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = d.slug;
+      opt.textContent = d.name;
+      if (d.slug === currentSlug) opt.selected = true;
+      deckSelect.appendChild(opt);
+    });
+  }
+
+  function showChooser(reason) {
+    currentSlug = null;
+    boardEl.innerHTML = "";
+    roundInfo.textContent = "";
+    messageEl.className = "message";
+    messageEl.textContent = reason || "Choose a word list above to begin.";
+    clearBtn.disabled = true;
+    newBoardBtn.disabled = true;
+    timerBtn.disabled = true;
+    numberBtn.disabled = true;
+    modeSwitch.disabled = true;
+    shuffleBtn.disabled = true;
+    resetTimer();
+    populateSelect();
+  }
+
+  function activateDeck(slug, opts) {
+    opts = opts || {};
+    const entry = loadedDecks[slug];
+    if (!entry) return false;
+    currentSlug = slug;
+    populateSelect();
+    if (opts.updateHash !== false) {
+      history.replaceState(null, "", `#${slug}`);
+    }
+    deckRows = entry.rows;
+    timerBtn.disabled = false;
+    numberBtn.disabled = false;
+    modeSwitch.disabled = false;
+    shuffleBtn.disabled = false;
+    newBoardBtn.disabled = false;
+    buildBoard();
+    return true;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // ---- Timer ----
+
+  function formatTime(s) {
+    const m = Math.floor(s / 60), sec = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  }
+
+  function updateTimerDisplay() {
+    timerDisplay.textContent = formatTime(timerSeconds);
+  }
+
+  function startTimer() {
+    stopTimer();
+    timerInterval = setInterval(() => {
+      timerSeconds++;
+      updateTimerDisplay();
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  function resetTimer() {
+    stopTimer();
+    timerSeconds = 0;
+    updateTimerDisplay();
+  }
+
+  timerBtn.addEventListener("click", () => {
+    showTimer = !showTimer;
+    timerDisplay.hidden = !showTimer;
+    timerBtn.classList.toggle("active", showTimer);
+  });
+
+  // ---- Numbering ----
+
+  numberBtn.addEventListener("click", () => {
+    showNumbers = !showNumbers;
+    boardEl.classList.toggle("show-numbers", showNumbers);
+    numberBtn.classList.toggle("active", showNumbers);
+  });
+
+  // ---- Mode switch ----
+
+  modeSwitch.addEventListener("change", () => {
+    memoryMode = modeSwitch.checked;
+    modeLabelMatch.classList.toggle("active", !memoryMode);
+    modeLabelMemory.classList.toggle("active", memoryMode);
+    if (currentSlug) switchMode(); // keep the same cards, just re-render face up/down
+  });
+
+  // Switching Match/Memory keeps the current board (same cards, same matched
+  // pairs, same numbers, same score/timer) — it only changes how unmatched
+  // cards are displayed. Any pending selection is dropped rather than scored.
+  function switchMode() {
+    selected = [];
+    awaitingClear = false;
+    lastResult = null;
+    updateClearBtnState();
+    renderBoard();
+  }
+
+  // ---- Shuffle ----
+
+  // Re-randomizes where the current cards sit on the board — same cards,
+  // same matched pairs, same score/timer, just a new layout (and numbers
+  // renumbered to match the new positions). Any pending selection is dropped.
+  shuffleBtn.addEventListener("click", () => {
+    if (!currentSlug) return;
+    selected = [];
+    awaitingClear = false;
+    lastResult = null;
+    updateClearBtnState();
+    cards = shuffle(cards);
+    cards.forEach((c, idx) => { c.number = idx + 1; });
+    renderBoard();
+  });
+
+  // ---- Board / gameplay ----
+
+  function updateRoundInfo() {
+    roundInfo.textContent = `Pairs matched: ${matchedPairs} / ${totalPairs}`;
+  }
+
+  function updateScoreLine() {
+    scoreEl.textContent = `Attempts: ${attempts} · Mismatches: ${mismatches}`;
+  }
+
+  function buildBoard() {
+    totalPairs = deckRows.length;
+    matchedPairs = 0;
+    attempts = 0;
+    mismatches = 0;
+    selected = [];
+    awaitingClear = false;
+    lastResult = null;
+    gameWon = false;
+
+    cards = [];
+    deckRows.forEach((row, i) => {
+      cards.push({ id: `${i}-a`, pairId: i, content: row.term, matched: false });
+      cards.push({ id: `${i}-b`, pairId: i, content: row.definition, matched: false });
+    });
+    cards = shuffle(cards);
+    cards.forEach((c, idx) => { c.number = idx + 1; });
+
+    renderBoard();
+    updateRoundInfo();
+    updateScoreLine();
+    updateClearBtnState();
+    updateNewBoardBtnState();
+    resetTimer();
+    startTimer();
+    messageEl.textContent = "";
+    messageEl.className = "message";
+  }
+
+  function renderBoard() {
+    boardEl.innerHTML = "";
+    boardEl.classList.toggle("show-numbers", showNumbers);
+    cards.forEach(card => {
+      const el = document.createElement("div");
+      el.className = "card" + (!memoryMode ? " flipped" : "") + (card.matched ? " cleared" : "");
+      el.dataset.id = card.id;
+
+      const num = document.createElement("span");
+      num.className = "card-number";
+      num.textContent = card.number;
+      el.appendChild(num);
+
+      const inner = document.createElement("div");
+      inner.className = "card-inner";
+
+      const front = document.createElement("div");
+      front.className = "card-face card-front" + (card.content.startsWith("[") ? " ipa" : "");
+      front.textContent = card.content;
+
+      const back = document.createElement("div");
+      back.className = "card-face card-back";
+      back.textContent = "?";
+
+      inner.appendChild(back);
+      inner.appendChild(front);
+      el.appendChild(inner);
+
+      el.addEventListener("click", () => onCardClick(card, el));
+      boardEl.appendChild(el); // must be in the live DOM before we can measure it below
+
+      fitCardFont(front);
+    });
+  }
+
+  const FRONT_FONT_MAX = 34;
+  const FRONT_FONT_MIN = 8;
+
+  // Shrinks a card-front's font size in 1px steps until its text fits inside
+  // the card (both directions), instead of hyphenating or clipping. Short
+  // content (a single IPA symbol) just stays at the max size since it never
+  // overflows; long content (a full definition) shrinks as far as it needs
+  // to, wrapping across lines along the way.
+  function fitCardFont(el) {
+    let size = FRONT_FONT_MAX;
+    el.style.fontSize = size + "px";
+    while (size > FRONT_FONT_MIN && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) {
+      size -= 1;
+      el.style.fontSize = size + "px";
+    }
+  }
+
+  function cardEl(id) {
+    return boardEl.querySelector(`[data-id="${id}"]`);
+  }
+
+  // Card size changes at the mobile breakpoint (and on rotation/resize in
+  // general) — re-measure every card's text so it keeps using the full card
+  // rather than staying stuck at whatever size fit the old dimensions.
+  let resizeRefitTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeRefitTimer);
+    resizeRefitTimer = setTimeout(() => {
+      boardEl.querySelectorAll(".card-front").forEach(fitCardFont);
+    }, 150);
+  });
+
+  function onCardClick(card, el) {
+    if (gameWon || awaitingClear || card.matched) return;
+
+    if (selected.includes(card.id)) {
+      // Clicking the only selected card again unselects it — but only in
+      // face-up (Match) mode. In Memory mode the card has already flipped
+      // face-up to reveal itself, so there's nothing to take back.
+      if (!memoryMode && selected.length === 1) {
+        selected = [];
+        el.classList.remove("selected");
+      }
+      return;
+    }
+
+    selected.push(card.id);
+    el.classList.add("selected");
+    if (memoryMode) el.classList.add("flipped");
+
+    if (selected.length === 2) {
+      attempts++;
+      const [id1, id2] = selected;
+      const c1 = cards.find(c => c.id === id1);
+      const c2 = cards.find(c => c.id === id2);
+      const el1 = cardEl(id1), el2 = cardEl(id2);
+
+      if (c1.pairId === c2.pairId) {
+        lastResult = "match";
+        el1.classList.add("correct");
+        el2.classList.add("correct");
+      } else {
+        lastResult = "mismatch";
+        mismatches++;
+        el1.classList.add("wrong");
+        el2.classList.add("wrong");
+      }
+      awaitingClear = true;
+      updateClearBtnState();
+      updateScoreLine();
+    }
+  }
+
+  function onClear() {
+    if (!awaitingClear) return;
+    const [id1, id2] = selected;
+    const c1 = cards.find(c => c.id === id1);
+    const c2 = cards.find(c => c.id === id2);
+    const el1 = cardEl(id1), el2 = cardEl(id2);
+
+    if (lastResult === "match") {
+      c1.matched = true;
+      c2.matched = true;
+      el1.classList.remove("selected", "correct");
+      el2.classList.remove("selected", "correct");
+      el1.classList.add("cleared");
+      el2.classList.add("cleared");
+      matchedPairs++;
+      updateRoundInfo();
+      if (matchedPairs === totalPairs) onWin();
+    } else {
+      el1.classList.remove("selected", "wrong");
+      el2.classList.remove("selected", "wrong");
+      if (memoryMode) {
+        el1.classList.remove("flipped");
+        el2.classList.remove("flipped");
+      }
+    }
+
+    selected = [];
+    awaitingClear = false;
+    lastResult = null;
+    updateClearBtnState();
+  }
+
+  function onWin() {
+    gameWon = true;
+    stopTimer();
+    updateNewBoardBtnState();
+    messageEl.textContent = `Board cleared in ${formatTime(timerSeconds)}! 🎉`;
+    messageEl.className = "message win";
+  }
+
+  // Clear Selection lights up (accent blue) whenever a compared pair is
+  // waiting to be dismissed, and goes dark/disabled otherwise.
+  function updateClearBtnState() {
+    clearBtn.disabled = !awaitingClear;
+    clearBtn.classList.toggle("secondary", !awaitingClear);
+  }
+
+  // New Board stays dark until the whole board has been cleared, then lights
+  // up (accent blue) to invite starting a fresh one.
+  function updateNewBoardBtnState() {
+    newBoardBtn.classList.toggle("secondary", !gameWon);
+  }
+
+  clearBtn.addEventListener("click", onClear);
+  newBoardBtn.addEventListener("click", () => { if (currentSlug) buildBoard(); });
+
+  // Once a pair has been compared, a click ANYWHERE on the page dismisses it
+  // (same as pressing Clear Selection) — captured before the click reaches
+  // its actual target so that same click doesn't also select a new card,
+  // open a menu, etc.
+  document.addEventListener("click", (e) => {
+    if (awaitingClear) {
+      onClear();
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+
+  function toggleAbout(show) {
+    const open = show !== undefined ? show : aboutOverlay.hidden;
+    aboutOverlay.hidden = !open;
+    aboutBtn.classList.toggle("active", open);
+  }
+
+  aboutBtn.addEventListener("click", () => toggleAbout());
+  aboutOverlay.addEventListener("click", (e) => {
+    if (e.target === aboutOverlay) toggleAbout(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !aboutOverlay.hidden) toggleAbout(false);
+  });
+
+  deckSelect.addEventListener("change", () => {
+    const slug = deckSelect.value;
+    deckSelect.blur();
+    if (slug) activateDeck(slug);
+  });
+
+  window.addEventListener("hashchange", () => {
+    const slug = sanitizeSlug(location.hash.slice(1));
+    if (slug && loadedDecks[slug] && slug !== currentSlug) {
+      activateDeck(slug, { updateHash: false });
+    }
+  });
+
+  async function init() {
+    messageEl.textContent = "Loading word lists…";
+    await discoverDecks();
+
+    if (Object.keys(loadedDecks).length === 0) {
+      showChooser("No word lists could be loaded. Serve this page over http(s) with a “data” folder (containing manifest.json) alongside it.");
+      return;
+    }
+
+    const hashSlug = sanitizeSlug(location.hash.slice(1));
+    if (hashSlug && loadedDecks[hashSlug]) {
+      activateDeck(hashSlug, { updateHash: false });
+    } else if (hashSlug) {
+      showChooser(`No word list named "${hashSlug}" was found — pick one below.`);
+    } else {
+      showChooser();
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
